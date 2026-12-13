@@ -71,6 +71,27 @@ class LocalStoreTest {
     }
 
     @Test
+    fun planFavoritesAreIdempotentAndAnInvalidFavoriteRollsBackThePlan() {
+        val shirt = garment()
+        val skirt = garment()
+        val base = Plan(title = "出游", items = listOf(shirt, skirt), notes = "仅当天的备注")
+        val id = store.savePlan(base, alsoFavorite = true)
+        val saved = store.snapshot().outfits.single()
+        assertEquals("", saved.notes)
+        assertEquals(saved.id, store.favoritePlan(id))
+        val updated = base.copy(id = id, items = listOf(skirt, shirt))
+        store.savePlan(updated, alsoFavorite = true)
+        assertEquals(listOf(saved), store.snapshot().outfits)
+        assertThrows(IllegalArgumentException::class.java) {
+            store.savePlan(updated.copy(title = "a".repeat(41)), alsoFavorite = true)
+        }
+        val data = store.snapshot()
+        assertEquals(updated, data.plans.single())
+        assertEquals(listOf(saved), data.outfits)
+        assertTrue(data.wears.isEmpty())
+    }
+
+    @Test
     fun voidingRecountsStatisticsWithoutRevertingCare() {
         val a = garment()
         val w = store.saveWear(Wear(items = listOf(a)))

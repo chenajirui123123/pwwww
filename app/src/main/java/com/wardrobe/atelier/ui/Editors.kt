@@ -171,6 +171,7 @@ private fun EditorFrame(
     onSave: () -> Unit,
     saveLabel: String = "保存",
     canSave: Boolean = true,
+    saveOption: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
@@ -188,7 +189,8 @@ private fun EditorFrame(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             content = content,
         )
-        Box(Modifier.fillMaxWidth().background(Color.White).border(1.dp, Line).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().background(Color.White).border(1.dp, Line).padding(16.dp)) {
+            saveOption?.invoke()
             ActionButton(
                 if (busy) "正在保存…" else saveLabel,
                 {
@@ -521,13 +523,23 @@ private fun PlanEditor(original: Plan, state: AppState, vm: WardrobeViewModel, o
         outfitId = 0,
     )
     val current = (if (manual) custom else base).copy(date = date, notes = notes)
+    var alsoFavorite by rememberSaveable(original.id) { mutableStateOf(false) }
+    val alreadySaved = outfits.any(current::matchesFavorite)
+    val addFavorite = alsoFavorite && !alreadySaved
     EditorFrame(
         if (original.id == 0L) "安排穿搭计划" else "调整穿搭计划",
-        current != original || (!manual && (customItems != null || customName != null)),
+        current != original || addFavorite || (!manual && (customItems != null || customName != null)),
         state.busy,
         onBack,
-        { vm.savePlan(current, success = "计划已保存", after = onBack) },
+        { vm.savePlan(current, addFavorite, success = if (addFavorite) "计划已保存，搭配已收藏" else "计划已保存", after = onBack) },
         canSave = current.items.isNotEmpty() && (manual || outfits.any { it.id == base.outfitId }),
+        saveOption = {
+            CheckOption(
+                if (alreadySaved) "已收藏" else "同时收藏这套搭配",
+                alreadySaved || alsoFavorite, { alsoFavorite = it }, Modifier.fillMaxWidth(),
+                enabled = !state.busy && !alreadySaved && current.items.isNotEmpty(),
+            )
+        },
     ) {
         DateField("计划日期", date, { date = it })
         ChipRow(listOf("自选衣物", "已有搭配"), if (manual) "自选衣物" else "已有搭配") {

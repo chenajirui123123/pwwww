@@ -16,7 +16,8 @@ interface WardrobeRepository : AccountRepository, AutoCloseable {
     fun archive(id: Long, archived: Boolean): Unit
     fun saveOutfit(o: Outfit): Long
     fun deleteOutfit(id: Long): Unit
-    fun savePlan(p: Plan): Long
+    fun savePlan(p: Plan, alsoFavorite: Boolean = false): Long
+    fun favoritePlan(id: Long): Long
     fun deletePlan(id: Long): Unit
     fun saveWear(w: Wear): Long
     fun voidWear(id: Long): Unit

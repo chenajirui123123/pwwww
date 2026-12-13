@@ -72,7 +72,11 @@ data class Plan(
     val outfitId: Long = 0,
     val notes: String = "",
     val systemTitle: Boolean = false,
-)
+) {
+    fun matchesFavorite(outfit: Outfit): Boolean =
+        title.trim() == outfit.name && systemTitle == outfit.systemName &&
+            items.size == outfit.items.size && items.toSet() == outfit.items.toSet()
+}
 
 data class Wear(
     val id: Long = 0,

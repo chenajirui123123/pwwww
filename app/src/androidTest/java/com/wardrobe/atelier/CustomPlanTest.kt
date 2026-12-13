@@ -63,6 +63,29 @@ class CustomPlanTest {
         assertTrue(data.wears.isEmpty())
     }
 
+    @Test fun savedCalendarPlanCanBeFavoritedLater() {
+        openCalendar()
+        piece("我的白衬衫").performClick()
+        ui.onNodeWithText("同时收藏这套搭配").assertIsOff()
+        ui.onNodeWithText("保存").performClick()
+        ui.waitUntil(10000) { snapshot().plans.size == 1 }
+        val before = snapshot()
+        assertTrue(before.outfits.isEmpty())
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("收藏这套"))
+        ui.onNodeWithText("收藏这套").performClick()
+        ui.waitUntil(10000) { snapshot().outfits.size == 1 }
+        ui.onNodeWithText("已收藏").assertIsNotEnabled()
+        val after = snapshot()
+        assertEquals(before.plans, after.plans)
+        assertEquals(before.wears, after.wears)
+        val saved = after.outfits.single()
+        assertEquals(listOf(shirt), saved.items)
+        assertTrue(saved.systemName)
+        ui.onNodeWithText("我的").performClick()
+        ui.onNodeWithText("收藏的搭配").performClick()
+        ui.onNodeWithText("自选搭配").assertExists()
+    }
+
     @Test fun adaptSavedOutfitAndReopenPlanWithoutChangingOriginal() {
         // The profile's create-outfit flow writes through the ViewModel and refreshes the UI.
         ui.waitUntil(10000) { ui.onAllNodesWithText("我的").fetchSemanticsNodes().isNotEmpty() }
@@ -93,12 +116,17 @@ class CustomPlanTest {
         ui.onNodeWithContentDescription("调整计划").performClick()
         piece("我的蓝裙").assertIsOn()
         piece("我的白衬衫").performClick()
+        ui.onNodeWithText("同时收藏这套搭配").assertIsOff().performClick()
+        ui.activityRule.scenario.recreate()
+        ui.onNodeWithText("同时收藏这套搭配").assertIsOn()
         ui.onNodeWithText("保存").performClick()
         ui.waitUntil(10000) { snapshot().plans.single().items == listOf(skirt) }
         val data = snapshot()
         assertEquals(original.id, data.plans.single().id)
-        assertEquals(listOf(shirt), data.outfits.single().items)
-        assertEquals("周末原搭配", data.outfits.single().name)
+        assertEquals(2, data.outfits.size)
+        assertEquals(listOf(shirt), data.outfits.single { it.name == "周末原搭配" }.items)
+        assertEquals(listOf(skirt), data.outfits.single { it.name == "周一穿搭" }.items)
+        assertFalse(data.outfits.single { it.name == "周一穿搭" }.systemName)
         assertTrue(data.wears.isEmpty())
     }
 }

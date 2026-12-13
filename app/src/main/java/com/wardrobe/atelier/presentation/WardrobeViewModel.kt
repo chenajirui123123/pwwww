@@ -85,8 +85,11 @@ class WardrobeViewModel(
     fun deleteOutfit(id: Long, success: String? = null, after: () -> Unit = {}) {
         perform(success, { _: Unit -> after() }) { deleteOutfit(id) }
     }
-    fun savePlan(p: Plan, success: String? = null, after: () -> Unit = {}) {
-        perform(success, { _: Long -> after() }) { savePlan(p) }
+    fun savePlan(p: Plan, alsoFavorite: Boolean = false, success: String? = null, after: () -> Unit = {}) {
+        perform(success, { _: Long -> after() }) { savePlan(p, alsoFavorite) }
+    }
+    fun favoritePlan(id: Long) {
+        perform("搭配已收藏", {}) { favoritePlan(id) }
     }
     fun deletePlan(id: Long, success: String? = null, after: () -> Unit = {}) {
         perform(success, { _: Unit -> after() }) { deletePlan(id) }

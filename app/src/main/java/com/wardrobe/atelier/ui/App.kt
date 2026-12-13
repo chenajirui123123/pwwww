@@ -689,6 +689,10 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
                         Text(p.displayTitle, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         Text(localized("${p.items.size} 件单品 · 计划"), color = Muted, fontSize = 12.sp)
                     }
+                    val saved = data.outfits.any(p::matchesFavorite)
+                    TextButton(onClick = { vm.favoritePlan(p.id) }, enabled = !saved) {
+                        Text(localized(if (saved) "已收藏" else "收藏这套"))
+                    }
                     IconTap("edit", "调整计划", { navigate("plan/${p.id}/$date") })
                     IconTap("close", "删除计划", { deleteId = p.id })
                 }

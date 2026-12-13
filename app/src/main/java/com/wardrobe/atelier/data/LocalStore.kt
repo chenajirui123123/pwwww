@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
+import androidx.core.database.sqlite.transaction
 import com.wardrobe.atelier.domain.*
 import java.io.File
 import java.security.MessageDigest
@@ -327,31 +328,21 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
             c.l("systemName") == 1L,
         )
 
+    private fun outfit(c: Cursor) = Outfit(
+        id = c.l("id"), name = c.s("name"), occasion = c.s("occasion"), notes = c.s("notes"),
+        items = ids(c.s("items")), systemName = c.l("systemName") == 1L, systemNotes = c.l("systemNotes") == 1L,
+    )
+
+    private fun plan(c: Cursor) = Plan(
+        id = c.l("id"), date = c.s("date"), title = c.s("title"), items = ids(c.s("items")),
+        outfitId = c.l("outfitId"), notes = c.s("notes"), systemTitle = c.l("systemTitle") == 1L,
+    )
+
     fun snapshot() =
         Wardrobe(
             owned("garments", "id DESC", ::garment),
-            owned("outfits", "id DESC") {
-                Outfit(
-                    it.l("id"),
-                    it.s("name"),
-                    it.s("occasion"),
-                    it.s("notes"),
-                    ids(it.s("items")),
-                    it.l("systemName") == 1L,
-                    it.l("systemNotes") == 1L,
-                )
-            },
-            owned("plans", "date DESC, id DESC") {
-                Plan(
-                    it.l("id"),
-                    it.s("date"),
-                    it.s("title"),
-                    ids(it.s("items")),
-                    it.l("outfitId"),
-                    it.s("notes"),
-                    it.l("systemTitle") == 1L,
-                )
-            },
+            owned("outfits", "id DESC", ::outfit),
+            owned("plans", "date DESC, id DESC", ::plan),
             owned("wears", "date DESC, id DESC") {
                 Wear(
                     it.l("id"),
@@ -565,11 +556,11 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
         )
     }
 
-    fun savePlan(p: Plan): Long {
+    fun savePlan(p: Plan, alsoFavorite: Boolean = false): Long = writableDatabase.transaction {
         require(runCatching { LocalDate.parse(p.date) }.isSuccess) { "请选择有效日期" }
         require(p.title.trim().isNotEmpty()) { "请选择搭配" }
         requireItems(p.items, true)
-        return save(
+        val planId = save(
             "plans",
             p.id,
             values(
@@ -581,6 +572,20 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                 "notes" to p.notes.take(500),
             ),
         )
+        if (alsoFavorite) ensureFavorite(p)
+        planId
+    }
+
+    fun favoritePlan(id: Long): Long = writableDatabase.transaction {
+        val saved = query("plans", "id=? AND owner=?", arrayOf(id.toString(), owner().toString()), map = ::plan)
+            .singleOrNull() ?: error("记录不存在或无权访问")
+        ensureFavorite(saved)
+    }
+
+    private fun ensureFavorite(plan: Plan): Long {
+        val sameName = query("outfits", "owner=? AND name=?", arrayOf(owner().toString(), plan.title.trim()), map = ::outfit)
+        val existing = sameName.firstOrNull(plan::matchesFavorite)
+        return existing?.id ?: saveOutfit(Outfit(name = plan.title, items = plan.items, systemName = plan.systemTitle))
     }
 
     fun deletePlan(id: Long) {
