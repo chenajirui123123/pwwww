@@ -145,6 +145,7 @@ fun ActionButton(
     enabled: Boolean = true,
     icon: String? = null,
     containerColor: Color = if (secondary) Ink else Pink,
+    large: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -154,7 +155,7 @@ fun ActionButton(
         onClick = onClick,
         interactionSource = interaction,
         modifier =
-            modifier.heightIn(min = 48.dp).graphicsLayer {
+            modifier.heightIn(min = if (large) 60.dp else 48.dp).graphicsLayer {
                 scaleX = buttonScale
                 scaleY = buttonScale
             },
@@ -171,10 +172,10 @@ fun ActionButton(
         border = BorderStroke(1.dp, if (secondary) containerColor else containerColor.copy(alpha = .5f)),
     ) {
         if (icon != null) {
-            Glyph(icon, Modifier.size(18.dp), Color.White)
+            Glyph(icon, Modifier.size(if (large) 24.dp else 18.dp), Color.White)
             Spacer(Modifier.width(8.dp))
         }
-        Text(localized(text), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(localized(text), fontWeight = FontWeight.Bold, fontSize = if (large) 17.sp else 14.sp)
     }
 }
 
@@ -213,6 +214,12 @@ fun Glyph(name: String, modifier: Modifier = Modifier.size(24.dp), color: Color 
                 drawPath(p, color, style = s)
             }
             when (name) {
+                "photos" -> {
+                    path(2f, 4f, 2f, 19f, 4f, 19f)
+                    drawRect(color, Offset(6f, 6f), Size(15f, 14f), style = s)
+                    drawCircle(color, 1.3f, Offset(10f, 10f))
+                    path(7f, 17f, 12f, 12f, 15f, 15f, 17f, 13f, 20f, 16f)
+                }
                 "suitcase" -> {
                     drawRoundRect(
                         color,

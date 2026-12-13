@@ -134,19 +134,19 @@ fun FindWardrobeScreen(data: Wardrobe, vm: WardrobeViewModel, navigate: (String)
                 ModuleHeading("想找哪一件？", "录入衣物") { navigate("garment/0") }
             }
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(localized("${data.active.size} 件"), color = Muted, fontSize = 13.sp)
-                    FlowRow(
-                        Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        TextButton(onClick = { navigate("inspire") }) {
-                            Glyph("outfit", Modifier.size(18.dp), DeepTeal)
-                            Spacer(Modifier.width(6.dp))
-                            Text(localized("穿搭灵感"))
-                        }
-                        TextButton(onClick = { navigate("batch") }) { Text(localized("批量录入")) }
-                    }
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val button = Modifier.weight(1f).fillMaxHeight()
+                    ActionButton(
+                        "穿搭灵感", { navigate("inspire") }, button,
+                        icon = "outfit", containerColor = DeepTeal, large = true,
+                    )
+                    ActionButton(
+                        "批量录入", { navigate("batch") }, button,
+                        icon = "photos", secondary = true, large = true,
+                    )
                 }
             }
             item {

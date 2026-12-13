@@ -2,9 +2,9 @@
 
 衣序是一款使用 **Kotlin + Jetpack Compose** 开发的本机离线 Android 衣橱应用。围绕快速录入、按位置找衣、可控随机搭配和旅行装箱设计，不要求每天登记穿着或洗衣服。
 
-架构分支版本 `2.0.0-alpha13` · 本机离线 · 支持男装、女装与中性款式
+架构分支版本 `2.0.0-alpha14` · 本机离线 · 支持男装、女装与中性款式
 
-[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha13-debug.apk?raw=true) · [更新说明](CHANGELOG.md) · [操作录像](docs/screenshots-light/final/motion-light.mp4)
+[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha14-debug.apk?raw=true) · [更新说明](CHANGELOG.md) · [操作录像](docs/screenshots-light/final/motion-light.mp4)
 
 ## 安排一套穿搭
 
@@ -61,7 +61,7 @@ Choose **Simplified Chinese** or **English** on the welcome screen or in **My sp
     <th>洗护记录</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshots-light/final/wardrobe-navigation.png" width="240" alt="衣橱首页显示穿搭灵感工具和四个底部栏目"></td>
+    <td><img src="docs/screenshots-light/final/wardrobe-navigation.png" width="240" alt="衣橱首页的穿搭灵感与批量录入按钮"></td>
     <td><img src="docs/screenshots-language/language-qa/06-english-calendar.png" width="240" alt="穿搭日历显示计划日期和安排计划入口"></td>
     <td><img src="docs/screenshots-language/language-qa/07-english-care.png" width="240" alt="洗护记录显示衣物状态和洗护历史入口"></td>
   </tr>
@@ -124,7 +124,7 @@ Choose **Simplified Chinese** or **English** on the welcome screen or in **My sp
 
 ## 安装体验
 
-1. 在 Android 手机上下载 [Yixu-Light-2.0.0-alpha13-debug.apk](apk/Yixu-Light-2.0.0-alpha13-debug.apk?raw=true)。
+1. 在 Android 手机上下载 [Yixu-Light-2.0.0-alpha14-debug.apk](apk/Yixu-Light-2.0.0-alpha14-debug.apk?raw=true)。
 2. 根据系统提示允许本次安装，安装后打开“衣序轻量版”。
 3. 选择“直接开始我的衣橱”即可使用；也可选择“先逛逛示例衣橱”体验独立的演示空间。
 4. 如需密码保护，可在本机建立独立账号。无需部署服务器或注册在线账号。
@@ -210,7 +210,7 @@ docs/                     # 设计说明、截图、录像与验证记录
 
 ## 验证情况
 
-本次 `2.0.0-alpha13` 在 Android 16（API 36）模拟器上完成验证。
+本次 `2.0.0-alpha14` 在 Android 16（API 36）模拟器上完成验证。
 
 | 检查 | 结果 |
 | --- | --- |

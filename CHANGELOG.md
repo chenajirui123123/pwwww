@@ -2,6 +2,12 @@
 
 本文件记录 `architecture/layered-mvvm` 分支的 Android 预览版。已安装同签名衣序轻量版的用户可以直接覆盖安装。升级前请先保存正在编辑的内容。[安装包校验值](apk/SHA256SUMS.txt)
 
+## 2.0.0-alpha14 · 2026-12-13
+
+衣橱首页的「穿搭灵感」和「批量录入」改为并排大按钮，带有衣服和相片图标。首页移除了单独显示的衣物件数，可在「我的」查看衣橱统计。
+
+[查看衣橱首页](docs/screenshots-light/final/wardrobe-navigation.png) · [下载 alpha14 APK](apk/Yixu-Light-2.0.0-alpha14-debug.apk?raw=true)
+
 ## 2.0.0-alpha13 · 2026-12-13
 
 穿搭日历顶部并排显示「安排计划」和「旅行日程」。右侧蓝色按钮带有行李箱图标，点击后进入所选日期的旅行日程。月历下方的蓝线图例用于辨认旅行日期。

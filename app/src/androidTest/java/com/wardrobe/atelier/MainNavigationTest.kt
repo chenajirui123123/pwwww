@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wardrobe.atelier.data.LocalLanguageSettings
 import com.wardrobe.atelier.data.LocalStore
@@ -12,6 +13,7 @@ import com.wardrobe.atelier.domain.Garment
 import com.wardrobe.atelier.presentation.LanguagePreferences
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -93,7 +95,13 @@ class MainNavigationTest {
         tab("穿搭日历").assertIsSelected()
         ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
         tab("衣橱").assertIsSelected()
-        ui.onNodeWithText("穿搭灵感").assertHasClickAction()
+        ui.onNodeWithText("1 件").assertDoesNotExist()
+        val ideas = ui.onNodeWithText("穿搭灵感").assertHasClickAction().assertIsDisplayed().getUnclippedBoundsInRoot()
+        val batch = ui.onNodeWithText("批量录入").assertHasClickAction().assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(ideas.right < batch.left)
+        assertEquals(ideas.top, batch.top)
+        assertEquals(ideas.bottom, batch.bottom)
+        assertTrue(ideas.bottom - ideas.top >= 59.5.dp)
         LocalStore(context).use { assertEquals(0, it.snapshot().wears.size) }
     }
 }
