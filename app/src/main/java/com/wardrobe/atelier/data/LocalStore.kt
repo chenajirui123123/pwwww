@@ -22,7 +22,7 @@ import org.json.JSONArray
 
 /** All business reads and writes are scoped to the authenticated local account. */
 class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
-    SQLiteOpenHelper(context, dbName, null, 3) {
+    SQLiteOpenHelper(context, dbName, null, 4) {
     private val prefs = context.getSharedPreferences("session_$dbName", Context.MODE_PRIVATE)
     private var signedIn: Long = prefs.getLong("owner", 0)
 
@@ -52,6 +52,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
             db.execSQL("CREATE INDEX idx_${it}_owner ON $it(owner)")
         }
         createCapsules(db)
+        addTextOriginColumns(db)
     }
 
     private fun createCapsules(db: SQLiteDatabase) {
@@ -65,6 +66,40 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
         if (oldVersion < 2)
             db.execSQL("ALTER TABLE garments ADD COLUMN style TEXT NOT NULL DEFAULT ''")
         if (oldVersion < 3) createCapsules(db)
+        if (oldVersion < 4) {
+            addTextOriginColumns(db)
+            db.execSQL("UPDATE accounts SET systemNickname = 1 WHERE (username = 'wardrobe_local' AND nickname = '我的本机衣橱') OR (username = 'wardrobe_demo' AND nickname = '衣序体验官')")
+            db.rawQuery("SELECT id, username FROM accounts", null).use { cursor ->
+                while (cursor.moveToNext()) identifyLegacyDefaults(db, cursor.getLong(0), cursor.getString(1) == "wardrobe_demo")
+            }
+        }
+    }
+
+    private fun addTextOriginColumns(db: SQLiteDatabase) {
+        val columns = mapOf("accounts" to listOf("systemNickname"), "garments" to listOf("systemName"),
+            "outfits" to listOf("systemName", "systemNotes"), "plans" to listOf("systemTitle"),
+            "wears" to listOf("systemNotes"), "capsules" to listOf("systemName"))
+        for ((table, fields) in columns) for (field in fields)
+            db.execSQL("ALTER TABLE $table ADD COLUMN $field INTEGER NOT NULL DEFAULT 0")
+    }
+
+    // Pre-v4 rows had no origin flag. Match the old generators and the demo seed for that account.
+    private fun identifyLegacyDefaults(db: SQLiteDatabase, ownerId: Long, demo: Boolean) {
+        fun mark(table: String, field: String, condition: String) {
+            db.execSQL("UPDATE $table SET $field = 1 WHERE owner = ? AND ($condition)", arrayOf(ownerId))
+        }
+        if (demo) {
+            mark("garments", "systemName", "name IN ('奶油白基础衬衫', '雾蓝直筒长裤', '鼠尾草轻量外套', '极简白色运动鞋', '炭黑通勤托特', '柔粉针织上衣', '深灰百褶半裙', '暖棕长款风衣', '雾粉系带连衣裙', '炭黑低跟单鞋', '白色圆领T恤', '灰色连帽卫衣', '炭灰修身西装', '奶油针织围巾')")
+            mark("outfits", "systemName", "name IN ('清爽通勤', '周末漫游', '温柔的秋日', '午后的小约会', '校园轻松感')")
+            mark("plans", "systemTitle", "title IN ('清爽通勤', '周末漫游', '温柔的秋日', '午后的小约会', '校园轻松感')")
+            mark("outfits", "systemNotes", "notes = '轻盈层次，留一点呼吸感。'")
+            mark("wears", "systemNotes", "notes = '示例穿着记录'")
+        }
+        mark("garments", "systemName", "name = (CASE WHEN color = '其他' THEN '' ELSE color END || COALESCE(NULLIF(style,''),category)) OR name = category || ' ' || CAST(CAST(substr(name,length(category)+2) AS INTEGER) AS TEXT)")
+        mark("outfits", "systemName", "notes = '衣橱灵感组合' AND name = occasion || '灵感 ' || CAST(CAST(substr(name,length(occasion)+4) AS INTEGER) AS TEXT)")
+        mark("outfits", "systemNotes", "notes = '衣橱灵感组合'")
+        mark("plans", "systemTitle", "EXISTS (SELECT 1 FROM outfits o WHERE o.owner = plans.owner AND o.id = plans.outfitId AND o.name = plans.title AND o.systemName = 1)")
+        mark("capsules", "systemName", "name = '周末轻装'")
     }
 
     private fun values(vararg pairs: Pair<String, Any?>) =
@@ -112,7 +147,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
         if (signedIn == 0L) null
         else
             query("accounts", "id=?", arrayOf(signedIn.toString())) {
-                    Account(it.l("id"), it.s("username"), it.s("nickname"))
+                    Account(it.l("id"), it.s("username"), it.s("nickname"), it.l("systemNickname") == 1L)
                 }
                 .firstOrNull()
 
@@ -147,7 +182,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
             g.name.trim().ifBlank {
                 (if (g.color == "其他") "" else g.color) + g.style.ifBlank { g.category }
             }
-        return saveGarment(g.copy(name = title, location = g.location.trim().ifBlank { "待放置" }))
+        return saveGarment(g.copy(name = title, systemName = g.name.isBlank() || g.systemName, location = g.location.trim().ifBlank { "待放置" }))
     }
 
     fun saveQuickGarments(garments: List<Garment>): List<Long> {
@@ -215,6 +250,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                 values(
                     "username" to u,
                     "nickname" to nickname.trim(),
+                    "systemNickname" to (if (u in setOf("wardrobe_demo", "wardrobe_local")) 1 else 0),
                     "salt" to b64(salt),
                     "hash" to b64(password(pass, salt)),
                 ),
@@ -253,7 +289,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
         AccountRules.validateNickname(nickname)
         writableDatabase.update(
             "accounts",
-            values("nickname" to nickname.trim()),
+            values("nickname" to nickname.trim(), "systemNickname" to 0),
             "id=?",
             arrayOf(owner().toString()),
         )
@@ -288,6 +324,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
             c.l("archived") == 1L,
             c.s("created"),
             c.s("style"),
+            c.l("systemName") == 1L,
         )
 
     fun snapshot() =
@@ -300,6 +337,8 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                     it.s("occasion"),
                     it.s("notes"),
                     ids(it.s("items")),
+                    it.l("systemName") == 1L,
+                    it.l("systemNotes") == 1L,
                 )
             },
             owned("plans", "date DESC, id DESC") {
@@ -310,6 +349,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                     ids(it.s("items")),
                     it.l("outfitId"),
                     it.s("notes"),
+                    it.l("systemTitle") == 1L,
                 )
             },
             owned("wears", "date DESC, id DESC") {
@@ -320,6 +360,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                     it.s("notes"),
                     if (it.isNull(it.getColumnIndexOrThrow("planId"))) null else it.l("planId"),
                     it.l("voided") == 1L,
+                    it.l("systemNotes") == 1L,
                 )
             },
             owned("care_logs", "id DESC") {
@@ -340,6 +381,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                     looks(it.s("looks")),
                     ids(it.s("packed")),
                     it.s("notes"),
+                    it.l("systemName") == 1L,
                 )
             },
         )
@@ -371,6 +413,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
             c.id,
             values(
                 "name" to c.name.trim(),
+                "systemName" to (if (c.systemName) 1 else 0),
                 "season" to c.season,
                 "looks" to looksJson(c.looks),
                 "packed" to json(c.packed),
@@ -390,6 +433,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                         looks(it.s("looks")),
                         ids(it.s("packed")),
                         it.s("notes"),
+                        it.l("systemName") == 1L,
                     )
                 }
                 .first { it.id == id }
@@ -470,6 +514,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
         val v =
             values(
                 "name" to g.name.trim(),
+                "systemName" to (if (g.systemName) 1 else 0),
                 "category" to g.category,
                 "color" to g.color,
                 "season" to g.season,
@@ -502,8 +547,10 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
             o.id,
             values(
                 "name" to o.name.trim(),
+                "systemName" to (if (o.systemName) 1 else 0),
                 "occasion" to o.occasion,
                 "notes" to o.notes,
+                "systemNotes" to (if (o.systemNotes) 1 else 0),
                 "items" to json(o.items),
             ),
         )
@@ -528,6 +575,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
             values(
                 "date" to p.date,
                 "title" to p.title,
+                "systemTitle" to (if (p.systemTitle) 1 else 0),
                 "items" to json(p.items),
                 "outfitId" to p.outfitId,
                 "notes" to p.notes.take(500),
@@ -557,7 +605,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
             ) {
                 "已撤销的记录不能编辑"
             }
-        val v = values("date" to w.date, "items" to json(w.items), "notes" to w.notes)
+        val v = values("date" to w.date, "items" to json(w.items), "notes" to w.notes, "systemNotes" to (if (w.systemNotes) 1 else 0))
         if (w.id == 0L) {
             v.put("voided", 0)
             if (w.planId != null) {
@@ -758,7 +806,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
     fun demo(): Account {
         val a =
             query("accounts", "username=?", arrayOf("wardrobe_demo")) {
-                    Account(it.l("id"), it.s("username"), it.s("nickname"))
+                    Account(it.l("id"), it.s("username"), it.s("nickname"), it.l("systemNickname") == 1L)
                 }
                 .firstOrNull()
         if (a != null) {
@@ -864,12 +912,14 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                             price = 99.0,
                         ),
                     )
-                    .map { saveGarment(it) }
+                    .map { saveGarment(it.copy(systemName = true)) }
             val o1 =
                 saveOutfit(
                     Outfit(
+                        systemName = true,
                         name = "清爽通勤",
                         occasion = "通勤",
+                        systemNotes = true,
                         notes = "轻盈层次，留一点呼吸感。",
                         items = listOf(items[0], items[1], items[3], items[4]),
                     )
@@ -877,6 +927,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
             val o2 =
                 saveOutfit(
                     Outfit(
+                        systemName = true,
                         name = "周末漫游",
                         occasion = "休闲",
                         items = listOf(items[0], items[2], items[1], items[3]),
@@ -884,6 +935,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                 )
             saveOutfit(
                 Outfit(
+                    systemName = true,
                     name = "温柔的秋日",
                     occasion = "约会",
                     items = listOf(items[5], items[6], items[7]),
@@ -891,6 +943,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
             )
             saveOutfit(
                 Outfit(
+                    systemName = true,
                     name = "午后的小约会",
                     occasion = "约会",
                     items = listOf(items[8], items[9], items[4]),
@@ -898,6 +951,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
             )
             saveOutfit(
                 Outfit(
+                    systemName = true,
                     name = "校园轻松感",
                     occasion = "休闲",
                     items = listOf(items[10], items[11], items[1], items[3]),
@@ -907,6 +961,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
             savePlan(
                 Plan(
                     date = today.toString(),
+                    systemTitle = true,
                     title = "清爽通勤",
                     items = listOf(items[0], items[1], items[3], items[4]),
                     outfitId = o1,
@@ -915,6 +970,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
             savePlan(
                 Plan(
                     date = today.plusDays(2).toString(),
+                    systemTitle = true,
                     title = "周末漫游",
                     items = listOf(items[0], items[2], items[1], items[3]),
                     outfitId = o2,
@@ -927,6 +983,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                         items =
                             if (day % 2 == 0) listOf(items[0], items[1], items[3])
                             else listOf(items[5], items[6]),
+                        systemNotes = true,
                         notes = "示例穿着记录",
                     )
                 )
@@ -945,7 +1002,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
         val root =
             org.json
                 .JSONObject()
-                .put("schema", 2)
+                .put("schema", 3)
                 .put("app", "YIXU")
                 .put("created", LocalDateTime.now().toString())
         val tables =
@@ -1007,7 +1064,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
         val root =
             runCatching { org.json.JSONObject(String(bytes, Charsets.UTF_8)) }
                 .getOrElse { error("备份内容无法识别") }
-        require(root.optInt("schema") in 1..2 && root.optString("app") == "YIXU") { "不支持的备份格式" }
+        require(root.optInt("schema") in 1..3 && root.optString("app") == "YIXU") { "不支持的备份格式" }
         val tables =
             listOf("garments", "outfits", "plans", "wears", "care_logs", "locations", "capsules")
         val rows =
@@ -1185,6 +1242,8 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                     ),
                 )
             }
+            if (root.optInt("schema") < 3)
+                identifyLegacyDefaults(writableDatabase, owner(), account()?.username == "wardrobe_demo")
             writableDatabase.setTransactionSuccessful()
         } catch (e: Exception) {
             made.forEach { it.delete() }

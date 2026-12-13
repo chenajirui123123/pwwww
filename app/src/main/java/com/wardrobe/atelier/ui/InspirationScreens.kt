@@ -33,6 +33,7 @@ fun InspirationScreen(
     val data = state.data
     val boardHeight = if (LocalConfiguration.current.screenHeightDp < 760) 210.dp else 250.dp
     var filters by rememberSaveable { mutableStateOf(false) }
+    var adjusting by rememberSaveable { mutableStateOf(false) }
     val presenter = rememberInspirationPresenter(seed)
     val suggestion by presenter.state.collectAsStateWithLifecycle()
     LaunchedEffect(presenter, data.garments) { presenter.updateInventory(data.garments) }
@@ -45,20 +46,13 @@ fun InspirationScreen(
             it.items.toSet() == pieces.map { g -> g.id }.toSet() && pieces.isNotEmpty()
         }
     Column(Modifier.fillMaxSize()) {
-        if (onBack != null) DetailTop("用这件，搭一套", onBack, "START WITH ONE PIECE")
+        if (onBack != null) DetailTop("用这件，搭一套", onBack)
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
-                if (onBack == null) ModuleHeading("今天，换种组合", "02 / A LITTLE SURPRISE")
-                Text(localized("锁住喜欢的单品，其余交给一点随机。"),
-                    color = Muted,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
+            if (onBack == null) item { ModuleHeading("穿搭灵感") }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { filters = !filters }) {
@@ -139,38 +133,22 @@ fun InspirationScreen(
                 }
             } else {
                 item {
-                    Column(Modifier.fillMaxWidth().clip(Panel).background(Color.White)) {
-                        OutfitBoard(pieces, Modifier.fillMaxWidth().height(boardHeight), locked, presenter::toggleLock)
-                        Row(
-                            Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Micro("FOUND IN YOUR OWN WARDROBE", DeepTeal)
-                                Text(localized("这一套，你已经拥有"),
-                                    fontSize = 21.sp,
-                                    fontWeight = FontWeight.Black,
-                                    modifier = Modifier.padding(top = 6.dp),
-                                )
-                            }
-                            Numeral(pieces.size.toString().padStart(2, '0'), size = 38.sp)
-                        }
-                    }
+                    OutfitBoard(pieces, Modifier.fillMaxWidth().height(boardHeight).clip(Panel), locked, presenter::toggleLock)
                 }
+                item { Text(localized("点衣物可锁定"), color = Muted, fontSize = 13.sp) }
                 item {
-                    Text(localized("点衣物可锁定 · " + suggestion.explanation),
-                        color = Muted,
-                        fontSize = 12.sp,
-                        lineHeight = 19.sp,
-                    )
-                }
-                item {
-                    ProfileRow("archive", "去哪里拿这一套", "按收纳位置列出拿衣清单") {
+                    ProfileRow("archive", "去哪里拿这一套") {
                         navigate("pickup/${pieces.joinToString(",") { it.id.toString() }}")
                     }
                 }
-                item { SectionTitle("按你的意思调整", "MAKE IT YOURS") }
-                items(pieces, key = { it.id }) { g ->
+                item {
+                    TextButton(onClick = { adjusting = !adjusting }) {
+                        Glyph("edit", Modifier.size(18.dp), DeepTeal)
+                        Spacer(Modifier.width(6.dp))
+                        Text(localized(if (adjusting) "收起单品" else "调整单品"))
+                    }
+                }
+                if (adjusting) items(pieces, key = { it.id }) { g ->
                     Column(
                         Modifier.fillMaxWidth().background(Color.White, Panel).padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -183,8 +161,8 @@ fun InspirationScreen(
                                 },
                             )
                             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                                Text(g.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text(g.location, fontSize = 12.sp, color = DeepTeal)
+                                Text(g.displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(storageLabel(g.location), fontSize = 12.sp, color = DeepTeal)
                             }
                             TextButton(
                                 onClick = { presenter.toggleLock(g.id) },
@@ -209,13 +187,6 @@ fun InspirationScreen(
                         }
                     }
                 }
-                item {
-                    Text(localized("依据你登记的类别、颜色、季节与款式组合。不会推断你穿过什么，也不要求维护洗护状态。"),
-                        fontSize = 11.sp,
-                        lineHeight = 18.sp,
-                        color = Muted,
-                    )
-                }
             }
         }
         if (pieces.isNotEmpty()) {
@@ -238,8 +209,8 @@ fun InspirationScreen(
                         vm.saveOutfit(Outfit(
                                     name =
                                         "${if (mood == "随心") "日常" else mood}灵感 ${data.outfits.size + 1}",
+                                    systemName = true,
                                     occasion = if (mood == "随心") "日常" else mood,
-                                    notes = "衣橱灵感组合",
                                     items = pieces.map { it.id },
                                 ), success = "搭配已收藏", after = {})
                     },
@@ -256,7 +227,7 @@ fun InspirationScreen(
 @Composable
 fun SavedLooks(data: Wardrobe, onBack: () -> Unit, navigate: (String) -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        DetailTop("收藏的搭配", onBack, "KEEP THE GOOD IDEAS")
+        DetailTop("收藏的搭配", onBack)
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -280,7 +251,7 @@ fun SavedLooks(data: Wardrobe, onBack: () -> Unit, navigate: (String) -> Unit) {
                     OutfitMontage(data.pieces(o.items), Modifier.fillMaxWidth().height(170.dp))
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(o.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text(o.displayName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text(localized("${o.items.size} 件单品 · ${o.occasion}"),
                                 fontSize = 12.sp,
                                 color = Muted,
@@ -305,14 +276,14 @@ fun LightOutfitDetail(
     var deleting by remember { mutableStateOf(false) }
     val pieces = data.pieces(o.items)
     Column(Modifier.fillMaxSize()) {
-        DetailTop("搭配档案", onBack, "AN IDEA WORTH KEEPING")
+        DetailTop("搭配档案", onBack)
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item { OutfitMontage(pieces, Modifier.fillMaxWidth().height(230.dp).clip(Panel)) }
             item {
-                Text(o.name, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                Text(o.displayName, fontSize = 25.sp, fontWeight = FontWeight.Black)
                 Text(localized(o.occasion), color = Muted)
             }
             item {
@@ -324,11 +295,11 @@ fun LightOutfitDetail(
                 )
             }
             items(pieces, key = { it.id }) { g ->
-                ProfileRow("hanger", g.name, g.location + if (g.archived) " · 已归档" else "") {
+                ProfileRow("hanger", g.displayName, storageLabel(g.location) + if (g.archived) " · " + localized("已归档") else "", translate = false) {
                     navigate("detail/${g.id}")
                 }
             }
-            if (o.notes.isNotBlank()) item { Text(o.notes, color = Muted) }
+            if (o.notes.isNotBlank()) item { Text(o.displayNotes, color = Muted) }
             item {
                 ActionButton(
                     "调整这套搭配",
@@ -357,7 +328,7 @@ fun PickupChecklist(data: Wardrobe, ids: List<Long>, onBack: () -> Unit) {
     val pieces = data.pieces(ids).distinctBy { it.id }
     val checked = idSet(checkedText).intersect(pieces.map { it.id }.toSet())
     Column(Modifier.fillMaxSize()) {
-        DetailTop("照着位置，顺手拿齐", onBack, "GRAB & GO")
+        DetailTop("照着位置，顺手拿齐", onBack)
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -371,17 +342,10 @@ fun PickupChecklist(data: Wardrobe, ids: List<Long>, onBack: () -> Unit) {
                     )
                 )
             }
-            item {
-                Text(localized("这是上次登记的位置。勾选只用于这份清单，不会生成穿着或洗护记录。"),
-                    color = Muted,
-                    fontSize = 12.sp,
-                    lineHeight = 20.sp,
-                )
-            }
             pieces
                 .groupBy { it.location }
                 .forEach { (place, garments) ->
-                    item { SectionTitle(place, "${garments.size} ITEMS") }
+                    item { SectionTitle(storageLabel(place), translate = false) }
                     items(garments, key = { it.id }) { g ->
                         Row(
                             Modifier.fillMaxWidth()
@@ -397,7 +361,7 @@ fun PickupChecklist(data: Wardrobe, ids: List<Long>, onBack: () -> Unit) {
                             Checkbox(g.id in checked, null)
                             GarmentArt(g, Modifier.size(55.dp).clip(SmallPanel))
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                Text(g.name, fontWeight = FontWeight.Bold)
+                                Text(g.displayName, fontWeight = FontWeight.Bold)
                                 if (g.archived) Text(localized("已归档，拿之前确认一下"), color = Pink, fontSize = 12.sp)
                             }
                         }

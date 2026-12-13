@@ -10,6 +10,7 @@ data class Capsule(
     val looks: List<List<Long>> = emptyList(),
     val packed: List<Long> = emptyList(),
     val notes: String = "",
+    val systemName: Boolean = false,
 ) {
     val items: List<Long>
         get() = looks.flatten().distinct()

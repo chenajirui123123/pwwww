@@ -66,7 +66,7 @@ fun DetailRouter(
                 .find { it.id == id }
                 ?.let {
                     PlanEditor(
-                        Plan(title = it.name, items = it.items, outfitId = it.id, date = date),
+                        Plan(title = it.name, systemTitle = it.systemName, items = it.items, outfitId = it.id, date = date),
                         state,
                         vm,
                         onBack,
@@ -137,7 +137,7 @@ private fun Missing(onBack: () -> Unit) {
 }
 
 @Composable
-fun DetailTop(title: String, onBack: () -> Unit, code: String = "WARDROBE / RECORD", translateTitle: Boolean = true) {
+fun DetailTop(title: String, onBack: () -> Unit, translateTitle: Boolean = true) {
     Column(Modifier.fillMaxWidth().background(Paper)) {
         Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp, top = 4.dp, bottom = 8.dp),
@@ -146,7 +146,6 @@ fun DetailTop(title: String, onBack: () -> Unit, code: String = "WARDROBE / RECO
             IconTap("back", "返回", onBack)
             Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
-                Micro(code, DeepTeal)
                 Text(if (translateTitle) localized(title) else title,
                     fontSize = 23.sp,
                     lineHeight = 31.sp,
@@ -179,7 +178,7 @@ private fun EditorFrame(
     }
     BackHandler { back() }
     Column(Modifier.fillMaxSize().imePadding()) {
-        DetailTop(title, back, "WARDROBE / EDITOR")
+        DetailTop(title, back)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -293,6 +292,7 @@ private fun GarmentEditor(
     val current =
         original.copy(
             name = name,
+            systemName = original.systemName && name == original.name,
             category = category,
             style = style,
             color = color,
@@ -345,7 +345,7 @@ private fun GarmentEditor(
             TextButton(onClick = { image = "" }) {
                 Text(localized("移除当前照片，使用插画"), color = Muted, fontSize = 12.sp)
             }
-        Field("衣物名称 *", name, { name = it.take(40) })
+        Field("衣物名称 *", if (name == original.name) original.displayName else name, { name = it.take(40) })
         Label("衣物类别")
         ChipRow(Categories, category) {
             category = it
@@ -363,8 +363,8 @@ private fun GarmentEditor(
         Label("适用季节")
         ChipRow(Seasons, season) { season = it }
         Label("收纳位置")
-        ChipRow(state.data.locations, location) { location = it }
-        Field("位置名称 *", location, { location = it.take(40) })
+        ChipRow(state.data.locations, location, ::storageLabel) { location = it }
+        Field("位置名称 *", storageLabel(location), { location = it.take(40) })
         Field("品牌（选填）", brand, { brand = it.take(40) })
         Field("购入价格 / 元（选填）", price, { price = it }, numeric = true)
         Field("备注（选填）", notes, { notes = it.take(500) }, single = false)
@@ -386,7 +386,7 @@ private fun GarmentPicker(
         data.garments.filter {
             (includeArchived || !it.archived || it.id in selected) &&
                 (category == "全部" || it.category == category) &&
-                (search.isBlank() || it.name.contains(search, true))
+                (search.isBlank() || matchesLocalized(it, search))
         }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row {
@@ -429,9 +429,9 @@ private fun GarmentPicker(
                                     Glyph("check", Modifier.size(16.dp))
                                 }
                         }
-                        Text(g.name, Modifier.padding(7.dp), fontSize = 11.sp, maxLines = 2)
+                        Text(g.displayName, Modifier.padding(7.dp), fontSize = 11.sp, maxLines = 2)
                         Text(
-                            if (g.archived) "已归档" else g.location,
+                            if (g.archived) localized("已归档") else storageLabel(g.location),
                             Modifier.padding(start = 7.dp, bottom = 7.dp),
                             fontSize = 10.sp,
                             color = if (g.archived) Pink else DeepTeal,
@@ -463,8 +463,10 @@ private fun OutfitEditor(
     val current =
         original.copy(
             name = name,
+            systemName = original.systemName && name == original.name,
             occasion = occasion,
             notes = notes,
+            systemNotes = original.systemNotes && notes == original.notes,
             items = selectedIds(selection),
         )
     EditorFrame(
@@ -478,11 +480,11 @@ private fun OutfitEditor(
             state.data.pieces(current.items),
             Modifier.fillMaxWidth().height(160.dp).clip(Panel),
         )
-        Field("搭配名称 *", name, { name = it.take(40) })
+        Field("搭配名称 *", if (name == original.name) original.displayName else name, { name = it.take(40) })
         Label("穿着场景")
         ChipRow(listOf("日常", "通勤", "休闲", "运动", "约会"), occasion) { occasion = it }
         GarmentPicker(state.data, current.items, { selection = it.joinToString(",") })
-        Field("搭配备注", notes, { notes = it.take(500) }, single = false)
+        Field("搭配备注", if (notes == original.notes) original.displayNotes else notes, { notes = it.take(500) }, single = false)
     }
 }
 
@@ -503,6 +505,7 @@ private fun PlanEditor(original: Plan, state: AppState, vm: WardrobeViewModel, o
             items =
                 if (touched || original.id == 0L) selected?.items ?: original.items
                 else original.items,
+            systemTitle = if (touched || original.id == 0L) selected?.systemName == true else original.systemTitle,
             outfitId = outfit,
         )
     EditorFrame(
@@ -535,7 +538,7 @@ private fun PlanEditor(original: Plan, state: AppState, vm: WardrobeViewModel, o
                 OutfitMontage(state.data.pieces(o.items), Modifier.size(90.dp, 64.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(o.name, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(o.displayName, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(localized("${o.items.size} 件 · ${o.occasion}"), color = Muted, fontSize = 12.sp)
                 }
                 if (outfit == o.id) Glyph("check", color = Teal)
@@ -555,7 +558,7 @@ private fun WearEditor(original: Wear, state: AppState, vm: WardrobeViewModel, o
             mutableStateOf(original.items.joinToString(","))
         }
     var ask by remember { mutableStateOf(false) }
-    val current = original.copy(date = date, notes = notes, items = selectedIds(selection))
+    val current = original.copy(date = date, notes = notes, systemNotes = original.systemNotes && notes == original.notes, items = selectedIds(selection))
     if (original.voided) {
         Column {
             DetailTop("已撤销的穿着记录", onBack)
@@ -565,8 +568,8 @@ private fun WearEditor(original: Wear, state: AppState, vm: WardrobeViewModel, o
                     state.data.pieces(original.items),
                     Modifier.fillMaxWidth().height(200.dp),
                 )
-                Text(state.data.pieces(original.items).joinToString("、") { it.name })
-                Text(original.notes)
+                Text(state.data.pieces(original.items).joinToString(" · ") { it.displayName })
+                Text(original.displayNotes)
                 Text(localized("这条记录保留供查阅，已从统计中排除。"), color = Pink)
             }
         }
@@ -588,7 +591,7 @@ private fun WearEditor(original: Wear, state: AppState, vm: WardrobeViewModel, o
             { selection = it.joinToString(",") },
             includeArchived = original.id != 0L || original.planId != null,
         )
-        Field("穿着备注", notes, { notes = it.take(500) }, single = false)
+        Field("穿着备注", if (notes == original.notes) original.displayNotes else notes, { notes = it.take(500) }, single = false)
         if (original.id != 0L)
             TextButton(onClick = { ask = true }, enabled = !state.busy) {
                 Text(localized("撤销这条穿着记录"), color = Pink)
@@ -611,7 +614,7 @@ private fun GarmentDetail(
 ) {
     var ask by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        DetailTop("衣物档案", onBack, "ITEM / ${g.id.toString().padStart(3,'0')}")
+        DetailTop("衣物档案", onBack)
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -620,7 +623,7 @@ private fun GarmentDetail(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(g.name, fontWeight = FontWeight.Black, fontSize = 25.sp)
+                        Text(g.displayName, fontWeight = FontWeight.Black, fontSize = 25.sp)
                         Micro(
                             "${g.category} / ${g.color} / ${g.season}",
                             modifier = Modifier.padding(top = 6.dp),
@@ -635,7 +638,7 @@ private fun GarmentDetail(
                             data.wearCount(g.id).toString() to "穿着次数",
                             "${data.idleDays(g)}天" to
                                 if (data.wearCount(g.id) == 0) "距录入时间" else "距上次穿着",
-                            g.location to "收纳位置",
+                            storageLabel(g.location) to "收纳位置",
                         )
                         .forEach { (n, t) ->
                             Column(
@@ -644,7 +647,7 @@ private fun GarmentDetail(
                                     .padding(12.dp)
                             ) {
                                 Micro(t)
-                                Text(localized(n),
+                                Text(if (t == "收纳位置") n else localized(n),
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 2,
@@ -655,7 +658,7 @@ private fun GarmentDetail(
             }
             item {
                 Text(
-                    "${localized("品牌（选填）")}: ${g.brand.ifBlank { localized("未填写") }}    ${localized("价格（选填）")}: ${if(g.price>0) "¥ %.2f".format(g.price) else localized("未填写")}",
+                    "${localized("品牌")}: ${g.brand.ifBlank { localized("未填写") }}    ${localized("价格")}: ${if(g.price>0) "¥ %.2f".format(g.price) else localized("未填写")}",
                     fontSize = 13.sp,
                     color = Muted,
                 )
@@ -694,18 +697,18 @@ private fun GarmentDetail(
                     )
                 }
             }
-            item { SectionTitle("最近穿着", "WEAR HISTORY") }
+            item { SectionTitle("最近穿着") }
             val records = data.wears.filter { g.id in it.items }
             if (records.isEmpty()) item { Text(localized("尚未记录实际穿着。"), color = Muted, fontSize = 13.sp) }
             items(records.take(10), key = { it.id }) { w ->
                 WearRow(w, data) { navigate("wear/${w.id}") }
             }
             item {
-                SectionTitle("洗护变化", "CARE LOG", "全部历史") { navigate("carehistory/${g.id}") }
+                SectionTitle("洗护变化", action = "全部历史") { navigate("carehistory/${g.id}") }
                 val logs = data.careLogs.filter { it.garmentId == g.id }.take(3)
                 if (logs.isEmpty()) Text(localized("尚无洗护变化。"), color = Muted, fontSize = 13.sp)
                 logs.forEach {
-                    Text(localized("${it.time.take(16).replace('T',' ')}  ${it.before.label} → ${it.after.label}"),
+                    Text("${it.time.take(16).replace('T',' ')}  ${localized(it.before.label)} → ${localized(it.after.label)}",
                         fontSize = 12.sp,
                         color = Muted,
                         modifier = Modifier.padding(vertical = 6.dp),
@@ -735,7 +738,7 @@ private fun OutfitDetail(
 ) {
     var ask by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        DetailTop("搭配档案", onBack, "LOOK / ${o.id.toString().padStart(2,'0')}")
+        DetailTop("搭配档案", onBack)
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -747,11 +750,11 @@ private fun OutfitDetail(
                 )
             }
             item {
-                Text(o.name, fontWeight = FontWeight.Black, fontSize = 28.sp)
+                Text(o.displayName, fontWeight = FontWeight.Black, fontSize = 28.sp)
                 Spacer(Modifier.height(8.dp))
                 Tag(o.occasion, active = true)
                 if (o.notes.isNotBlank())
-                    Text(o.notes, Modifier.padding(top = 12.dp), color = Muted)
+                    Text(o.displayNotes, Modifier.padding(top = 12.dp), color = Muted)
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -782,8 +785,8 @@ private fun OutfitDetail(
                     GarmentArt(g, Modifier.size(70.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(g.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text(g.location, color = Muted, fontSize = 12.sp)
+                        Text(g.displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(storageLabel(g.location), color = Muted, fontSize = 12.sp)
                     }
                     if (g.archived) Text(localized("已归档"), color = Pink, fontSize = 12.sp)
                     else StatusTag(g.care)

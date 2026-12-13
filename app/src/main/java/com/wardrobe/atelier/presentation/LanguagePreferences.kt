@@ -27,10 +27,10 @@ object LanguagePreferences {
     fun text(value: String): String {
         if (!english) return value
         translations[value]?.let { return it }
-        EnglishTemplates.translate(value)?.let { return it }
+        EnglishTemplates.translate(value, ::text)?.let { return it }
         // Composite labels are UI-owned; unknown parts (including user content) stay verbatim.
-        for (separator in listOf(" · ", " / ")) {
-            if (separator in value) return value.split(separator).joinToString(separator) { translations[it] ?: EnglishTemplates.translate(it) ?: it }
+        for (separator in listOf(" · ", " / ", " → ")) {
+            if (separator in value) return value.split(separator).joinToString(separator) { text(it) }
         }
         return value
     }
@@ -43,14 +43,6 @@ internal object EnglishTemplates {
         "衣橱里已有 (\\d+) 件同类别衣物" to "$1 items in this category already owned",
         "衣橱里已有 (\\d+) 件同色同类别衣物" to "$1 items in this category and color already owned",
         "(\\d+) 件单品" to "$1 pieces",
-        "重命名(.*)" to "Rename $1",
-        "删除(.*)" to "Delete $1",
-        "按(.*)筛选" to "Season: $1",
-        "偏向(.*)款式" to "Style: $1",
-        "没有超过 (.*) 未更新穿着记录的衣物。" to "No items without a wear record for over $1.",
-        "(.*)有穿着记录的衣物" to "Items with wear records: $1",
-        "(.*)列表为空" to "No items: $1",
-        "存入：(.*)。图片会放入新衣物草稿，补上类别和位置后再保存。当前未完成的页面会保留。" to "Save to: $1. Add a category and location to the new image draft. Your current page will be kept.",
         "已选 (\\d+) 件" to "$1 selected",
         "已拥有 (\\d+) 件" to "$1 items owned",
         "(\\d+) 件衣物，记在这里就好。" to "$1 items, remembered here.",
@@ -76,7 +68,20 @@ internal object EnglishTemplates {
         "本次找到 (\\d+) 套不同穿搭；可以增加携带件数，或放宽季节。" to "$1 different outfits found. Increase the packing limit or broaden the season.",
         "用 (\\d+) 件衣物组成 (\\d+) 套穿搭。" to "$2 outfits using $1 pieces."
     ).map { (pattern, replacement) -> Regex("^$pattern$") to replacement }
-    fun translate(value: String): String? {
+    private val careCount = Regex("(可穿|待洗|清洗中) ([0-9]+)")
+    private val imageError = Regex("第 ([0-9]+) 张图片：(.*)")
+    fun translate(value: String, part: (String) -> String = { it }): String? {
+        careCount.matchEntire(value)?.destructured?.let { (state, n) -> return "${part(state)} ($n)" }
+        imageError.matchEntire(value)?.destructured?.let { (n, error) -> return "Image $n: ${part(error)}" }
+        if (value.startsWith("按") && value.endsWith("筛选"))
+            return "Season: " + part(value.removePrefix("按").removeSuffix("筛选"))
+        if (value.startsWith("偏向") && value.endsWith("款式"))
+            return "Style: " + part(value.removePrefix("偏向").removeSuffix("款式"))
+        if (value.endsWith("列表为空")) return "No items: " + part(value.removeSuffix("列表为空"))
+        if (value.endsWith("有穿着记录的衣物"))
+            return "Items with wear records: " + part(value.removeSuffix("有穿着记录的衣物"))
+        if (value.startsWith("没有超过 ") && value.endsWith(" 未更新穿着记录的衣物。"))
+            return "No items without a wear record for over " + part(value.removePrefix("没有超过 ").removeSuffix(" 未更新穿着记录的衣物。")) + "."
         for ((pattern, replacement) in rules) {
             if (pattern.matches(value)) return pattern.replace(value, replacement)
         }

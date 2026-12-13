@@ -34,7 +34,7 @@ enum class Care(val label: String) {
     WASHING("清洗中"),
 }
 
-data class Account(val id: Long, val username: String, val nickname: String)
+data class Account(val id: Long, val username: String, val nickname: String, val systemNickname: Boolean = false)
 
 data class Garment(
     val id: Long = 0,
@@ -51,6 +51,7 @@ data class Garment(
     val archived: Boolean = false,
     val created: String = LocalDate.now().toString(),
     val style: String = "",
+    val systemName: Boolean = false,
 )
 
 data class Outfit(
@@ -59,6 +60,8 @@ data class Outfit(
     val occasion: String = "日常",
     val notes: String = "",
     val items: List<Long> = emptyList(),
+    val systemName: Boolean = false,
+    val systemNotes: Boolean = false,
 )
 
 data class Plan(
@@ -68,6 +71,7 @@ data class Plan(
     val items: List<Long> = emptyList(),
     val outfitId: Long = 0,
     val notes: String = "",
+    val systemTitle: Boolean = false,
 )
 
 data class Wear(
@@ -77,6 +81,7 @@ data class Wear(
     val notes: String = "",
     val planId: Long? = null,
     val voided: Boolean = false,
+    val systemNotes: Boolean = false,
 )
 
 data class CareLog(

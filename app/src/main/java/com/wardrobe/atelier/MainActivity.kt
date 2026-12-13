@@ -1,8 +1,16 @@
 package com.wardrobe.atelier
 
+import android.content.res.Configuration
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.ContextThemeWrapper
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import java.util.Locale
+import com.wardrobe.atelier.presentation.LanguagePreferences
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -29,7 +37,17 @@ class MainActivity : ComponentActivity() {
         )
         enableEdgeToEdge()
         if (savedInstanceState == null) receiveShare(intent)
-        setContent { WardrobeApp(wardrobeModel) }
+        setContent {
+            val locale = if (LanguagePreferences.english) Locale.ENGLISH else Locale.SIMPLIFIED_CHINESE
+            val baseConfig = LocalConfiguration.current
+            val config = remember(baseConfig, locale) { Configuration(baseConfig).apply { setLocale(locale) } }
+            val themedContext = remember(config) {
+                ContextThemeWrapper(this, R.style.Theme_Wardrobe).apply { applyOverrideConfiguration(config) }
+            }
+            CompositionLocalProvider(LocalContext provides themedContext, LocalConfiguration provides config) {
+                WardrobeApp(wardrobeModel)
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

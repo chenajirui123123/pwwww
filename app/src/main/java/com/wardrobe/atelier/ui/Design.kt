@@ -93,8 +93,9 @@ fun AtelierTheme(content: @Composable () -> Unit) {
 @Composable
 fun Micro(text: String, color: Color = Muted, modifier: Modifier = Modifier) {
     if (text.isBlank()) return
-    val latin = text.all { it.code < 128 }
-    Text(localized(text),
+    val label = localized(text)
+    val latin = label.all { it.code < 128 }
+    Text(label,
         modifier,
         fontSize = if (latin) 13.sp else 11.sp,
         lineHeight = 16.sp,
@@ -112,6 +113,7 @@ fun SectionTitle(
     text: String,
     code: String = "",
     action: String? = null,
+    translate: Boolean = true,
     onAction: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -121,7 +123,7 @@ fun SectionTitle(
         ) {
             Box(Modifier.size(3.dp, 16.dp).background(Pink))
             Spacer(Modifier.width(8.dp))
-            Text(localized(text), fontSize = 17.sp, fontWeight = FontWeight.Black)
+            Text(if (translate) localized(text) else text, fontSize = 17.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.width(9.dp))
             Box(Modifier.weight(1f)) { CodeLabel(code) }
             if (action != null)
@@ -350,7 +352,7 @@ fun Glyph(name: String, modifier: Modifier = Modifier.size(24.dp), color: Color 
 }
 
 @Composable
-fun Tag(text: String, active: Boolean = false, onClick: (() -> Unit)? = null, color: Color = Teal) {
+fun Tag(text: String, active: Boolean = false, onClick: (() -> Unit)? = null, color: Color = Teal, translate: Boolean = true) {
     val fill by
         androidx.compose.animation.animateColorAsState(
             if (active) Ink else Color.White.copy(alpha = .8f),
@@ -382,7 +384,7 @@ fun Tag(text: String, active: Boolean = false, onClick: (() -> Unit)? = null, co
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Text(localized(text),
+            Text(if (translate) localized(text) else text,
                 fontSize = 12.sp,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 color = if (active) Color.White else Muted,
@@ -392,12 +394,12 @@ fun Tag(text: String, active: Boolean = false, onClick: (() -> Unit)? = null, co
 }
 
 @Composable
-fun ChipRow(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+fun ChipRow(options: List<String>, selected: String, label: (String) -> String = ::localized, onSelect: (String) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        options.forEach { Tag(it, it == selected, { onSelect(it) }) }
+        options.forEach { Tag(label(it), it == selected, { onSelect(it) }, translate = false) }
     }
 }
 
@@ -459,7 +461,6 @@ fun EmptyPanel(title: String, subtitle: String, action: String? = null, onAction
         Box(Modifier.size(66.dp).background(Ink, Panel), contentAlignment = Alignment.Center) {
             Glyph("hanger", Modifier.size(32.dp), Teal)
         }
-        Micro("A LITTLE SPACE FOR SOMETHING NEW", DeepTeal)
         Text(localized(title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(localized(subtitle),
             fontSize = 13.sp,
@@ -475,7 +476,6 @@ fun Hero(modifier: Modifier = Modifier, large: Boolean = false) {
     EditorialBanner(
         "穿搭有序\n每天有新意",
         "整理衣物，发现更多搭配。",
-        "THE DAILY EDIT",
         R.drawable.collection_stage,
         modifier,
         large,
@@ -505,9 +505,9 @@ fun GarmentArt(g: Garment, modifier: Modifier = Modifier) {
                     }
         }
     if (image != null)
-        Image(image!!, g.name, modifier.background(Paper), contentScale = ContentScale.Fit)
+        Image(image!!, g.displayName, modifier.background(Paper), contentScale = ContentScale.Fit)
     else
-        Canvas(modifier.semantics { contentDescription = g.name }) {
+        Canvas(modifier.semantics { contentDescription = g.displayName }) {
             val hue = Color(PaletteHex[PaletteNames.indexOf(g.color).coerceAtLeast(0)])
             val light = Color(0xFFE7EBE7)
             drawRect(
@@ -912,7 +912,7 @@ fun GarmentCard(g: Garment, count: Int, onClick: () -> Unit, modifier: Modifier 
         }
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(
-                g.name,
+                g.displayName,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
                 maxLines = 1,

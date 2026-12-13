@@ -325,9 +325,44 @@ class LocalStoreTest {
     }
 
     @Test
+    fun backupKeepsUserAndGeneratedNamesDistinctEvenWhenIdentical() {
+        val auto = store.saveQuickGarment(Garment(color = "蓝色", style = "衬衫"))
+        val custom = store.saveQuickGarment(Garment(name = "蓝色衬衫", notes = "妈妈送的"))
+        val before = store.snapshot().garments.associateBy { it.id }
+        assertTrue(before.getValue(auto).systemName)
+        assertFalse(before.getValue(custom).systemName)
+        assertEquals(before.getValue(auto).name, before.getValue(custom).name)
+        val file = File(context.cacheDir, "origin-${UUID.randomUUID()}.yixu")
+        try {
+            store.exportBackup(Uri.fromFile(file), "backup-password")
+            store.importBackup(Uri.fromFile(file), "backup-password")
+            val restored = store.snapshot().garments
+            assertEquals("蓝色衬衫", restored.single { it.systemName }.name)
+            assertEquals("妈妈送的", restored.single { !it.systemName }.notes)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun schemaTwoUpgradeKeepsExistingGarments() {
         val id = garment()
         store.writableDatabase.execSQL("DROP TABLE capsules")
+        val db = store.writableDatabase
+        // Recreate the historical tables before opening them with the current helper.
+        for (table in listOf("accounts", "garments", "outfits", "plans", "wears")) {
+            val schema = db.rawQuery("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use {
+                it.moveToFirst()
+                it.getString(0).replace(Regex(", system[A-Za-z]+ INTEGER NOT NULL DEFAULT 0"), "")
+            }
+            db.execSQL("ALTER TABLE $table RENAME TO old_$table")
+            db.execSQL(schema)
+            val columns = db.rawQuery("PRAGMA table_info($table)", null).use {
+                buildList { while (it.moveToNext()) add(it.getString(1)) }.joinToString(",")
+            }
+            db.execSQL("INSERT INTO $table ($columns) SELECT $columns FROM old_$table")
+            db.execSQL("DROP TABLE old_$table")
+        }
         store.writableDatabase.version = 2
         store.close()
         store = LocalStore(context, name)

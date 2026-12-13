@@ -139,7 +139,7 @@ private fun BoardTile(
                 if (onToggleLock != null)
                     Modifier.semantics {
                             selected = locked
-                            contentDescription = localized(if (locked) "解锁" else "锁定") + " " + g.name
+                            contentDescription = localized(if (locked) "解锁" else "锁定") + " " + g.displayName
                         }
                         .clickable(
                             interactionSource = interaction,

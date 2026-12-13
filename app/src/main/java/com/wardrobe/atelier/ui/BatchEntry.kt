@@ -74,15 +74,14 @@ fun BatchPhotoEntry(state: AppState, vm: WardrobeViewModel, onBack: () -> Unit) 
             }
         }
     Column(Modifier.fillMaxSize().imePadding()) {
-        DetailTop("一次记下几件", back, "A FEW PHOTOS. ONE QUICK STEP.")
+        DetailTop("一次记下几件", back)
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item { Text(localized("一张照片，对应一件衣物。"), fontSize = 22.sp, fontWeight = FontWeight.Black) }
             item {
-                Text(localized("可多选商品截图或相册照片。先统一位置，再按需要逐件改名字和类别；照片不会自动识别。每批最多 20 件。"),
+                Text(localized("每批最多选择 20 张照片。"),
                     fontSize = 13.sp,
                     color = Muted,
                     lineHeight = 21.sp,
@@ -99,13 +98,13 @@ fun BatchPhotoEntry(state: AppState, vm: WardrobeViewModel, onBack: () -> Unit) 
             }
             item {
                 Text(localized("这一批先放在哪里？"), fontWeight = FontWeight.Bold)
-                ChipRow((listOf("待放置") + state.data.locations).distinct(), location) {
+                ChipRow((listOf("待放置") + state.data.locations).distinct(), location, ::storageLabel) {
                     if (!state.busy) location = it
                 }
             }
             item {
                 AtelierTextField(
-                    location,
+                    storageLabel(location),
                     { location = it.take(40) },
                     Modifier.fillMaxWidth(),
                     label = { Text(localized("统一收纳位置")) },
@@ -134,7 +133,7 @@ fun BatchPhotoEntry(state: AppState, vm: WardrobeViewModel, onBack: () -> Unit) 
                     ) {
                         GarmentArt(
                             Garment(
-                                name = d.name.ifBlank { "第 ${index + 1} 件" },
+                                name = d.name.ifBlank { localized("第 ${index + 1} 件") },
                                 category = d.category,
                                 image = d.path,
                             ),
@@ -186,6 +185,7 @@ fun BatchPhotoEntry(state: AppState, vm: WardrobeViewModel, onBack: () -> Unit) 
                         vm.saveQuickGarments(drafts.mapIndexed { index, d ->
                                     Garment(
                                         name = d.name.ifBlank { "${d.category} ${index + 1}" },
+                                        systemName = d.name.isBlank(),
                                         category = d.category,
                                         image = d.path,
                                         location = location,

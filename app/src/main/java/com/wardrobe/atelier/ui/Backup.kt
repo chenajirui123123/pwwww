@@ -73,7 +73,7 @@ fun BackupPanel(vm: WardrobeViewModel, state: AppState) {
                 TextButton(
                     enabled = pass.length >= 8 && !state.busy,
                     onClick = {
-                        if (mode == "export") export.launch("衣序_${LocalDate.now()}.yixu")
+                        if (mode == "export") export.launch("${localized("衣序")}_${LocalDate.now()}.yixu")
                         else restore.launch(arrayOf("*/*"))
                     },
                 ) {

@@ -60,7 +60,6 @@ fun LightWelcome(actions: AccountActions, busy: Boolean, incomingImage: Boolean 
                 fontWeight = FontWeight.Black,
             )
             Spacer(Modifier.weight(1f))
-            Micro("LESS INPUT. MORE IDEAS.")
         }
         if (incomingImage)
             Text(localized("已收到图片，先选择一个衣橱，再继续录入。"),
@@ -72,12 +71,9 @@ fun LightWelcome(actions: AccountActions, busy: Boolean, incomingImage: Boolean 
         EditorialBanner(
             "记得衣服\\n不必记流水账".replace("\\n", "\n"),
             "买新衣时录入，用得上时再打开。",
-            "YOUR EVERYDAY WARDROBE",
             R.drawable.collection_stage,
             large = true,
         )
-        Text(localized("少一点管理，多一点好穿。"), fontSize = 23.sp, fontWeight = FontWeight.Black)
-        Text(localized("知道衣服放哪儿，试试没想到的组合。\n不用每天登记穿着，也不用记录洗衣服。"), color = Muted, lineHeight = 24.sp)
         ActionButton(
             "直接开始我的衣橱",
             { actions.openLocalWardrobe() },
@@ -93,7 +89,7 @@ fun LightWelcome(actions: AccountActions, busy: Boolean, incomingImage: Boolean 
             enabled = !busy,
         )
         TextButton(onClick = { accounts = true }, enabled = !busy, modifier = Modifier.testTag("welcome.login")) { Text(localized("已有独立账号？登录或注册")) }
-        Text(localized("本机空间无需密码，打开这台设备即可进入。数据只保存在本机，可在“我的”导出加密备份。"),
+        Text(localized("本机衣橱可以免密码打开。"),
             color = Muted,
             fontSize = 12.sp,
             lineHeight = 19.sp,
@@ -135,11 +131,11 @@ fun FindWardrobeScreen(data: Wardrobe, vm: WardrobeViewModel, navigate: (String)
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                ModuleHeading("想找哪一件？", "01 / FIND YOUR CLOTHES", "录入衣物") { navigate("garment/0") }
+                ModuleHeading("想找哪一件？", "录入衣物") { navigate("garment/0") }
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(localized("${data.active.size} 件衣物，记在这里就好。"),
+                    Text(localized("${data.active.size} 件"),
                         Modifier.weight(1f),
                         color = Muted,
                         fontSize = 13.sp,
@@ -191,18 +187,11 @@ fun FindWardrobeScreen(data: Wardrobe, vm: WardrobeViewModel, navigate: (String)
                 }
                 if (location != "全部位置")
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Tag(location, true)
+                        Tag(storageLabel(location), true, translate = false)
                         TextButton(onClick = { location = "全部位置" }) { Text(localized("清除位置")) }
                     }
             }
             if (byPlace) {
-                item {
-                    Text(localized("这里是上次登记的位置；换柜或换季收纳时，再批量更新。"),
-                        color = Muted,
-                        fontSize = 12.sp,
-                        lineHeight = 19.sp,
-                    )
-                }
                 items(matching.groupBy { it.location }.toList(), key = { it.first }) {
                     (place, garments) ->
                     Column(
@@ -217,7 +206,7 @@ fun FindWardrobeScreen(data: Wardrobe, vm: WardrobeViewModel, navigate: (String)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Glyph("archive", Modifier.size(22.dp), DeepTeal)
-                            Text(localized(place),
+                            Text(storageLabel(place),
                                 Modifier.weight(1f).padding(start = 10.dp),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
@@ -234,22 +223,14 @@ fun FindWardrobeScreen(data: Wardrobe, vm: WardrobeViewModel, navigate: (String)
                     }
                 }
             } else {
-                item {
+                if (query.isNotBlank() || category != "全部" || location != "全部位置") item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CodeLabel(
-                            "${matching.size} " + if (archived) "ARCHIVED ITEMS" else "FOUND ITEMS"
-                        )
-                        Spacer(Modifier.weight(1f))
-                        if (query.isNotBlank() || category != "全部" || location != "全部位置")
-                            TextButton(
-                                onClick = {
-                                    query = ""
-                                    category = "全部"
-                                    location = "全部位置"
-                                }
-                            ) {
-                                Text(localized("重置筛选"))
-                            }
+                        Text(localized("${matching.size} 件"), Modifier.weight(1f), color = Muted)
+                        TextButton(onClick = {
+                            query = ""
+                            category = "全部"
+                            location = "全部位置"
+                        }) { Text(localized("重置筛选")) }
                     }
                 }
                 items(matching.chunked(2)) { row ->
@@ -333,7 +314,7 @@ fun LocationGarmentCard(
         }
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                g.name,
+                g.displayName,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -342,7 +323,7 @@ fun LocationGarmentCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Glyph("archive", Modifier.size(14.dp), DeepTeal)
                 Text(
-                    g.location,
+                    storageLabel(g.location),
                     Modifier.padding(start = 4.dp),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -364,10 +345,9 @@ fun MoveDialog(locations: List<String>, onDismiss: () -> Unit, onMove: (String) 
         title = { Text(localized("现在放在哪里？")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(localized("只更新位置，不增加穿着或洗护记录。"), color = Muted, fontSize = 12.sp)
-                ChipRow(locations, place) { place = it }
+                ChipRow(locations, place, ::storageLabel) { place = it }
                 AtelierTextField(
-                    place,
+                    storageLabel(place),
                     { place = it.take(40) },
                     label = { Text(localized("位置，例如 宿舍衣柜 · 上层")) },
                     singleLine = true,
@@ -409,6 +389,7 @@ fun QuickGarmentEditor(
     val current =
         first.copy(
             name = name,
+            systemName = first.systemName && name == first.name,
             category = category,
             location = location,
             color = color,
@@ -431,7 +412,7 @@ fun QuickGarmentEditor(
             }
         }
     Column(Modifier.fillMaxSize().imePadding()) {
-        DetailTop(if (original.id == 0L) "记下一件新衣" else "修改衣物", back, "A LITTLE INPUT IS ENOUGH")
+        DetailTop(if (original.id == 0L) "记下一件新衣" else "修改衣物", back)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -456,7 +437,7 @@ fun QuickGarmentEditor(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(localized("照片也可以以后补"), fontWeight = FontWeight.Bold)
-                    Text(localized("商品截图或相册照片都可以。\n也能从相册“分享”到衣序。"),
+                    Text(localized("选一张照片，也可以稍后添加。"),
                         fontSize = 12.sp,
                         lineHeight = 19.sp,
                         color = Muted,
@@ -485,25 +466,26 @@ fun QuickGarmentEditor(
                         state.data.active.take(3).map { it.location })
                     .distinct(),
                 location,
+                ::storageLabel,
             ) {
                 location = it
             }
             AtelierTextField(
-                location,
+                storageLabel(location),
                 { location = it.take(40) },
                 Modifier.fillMaxWidth(),
                 label = { Text(localized("位置，可细到柜子和层板")) },
                 singleLine = true,
             )
             AtelierTextField(
-                name,
+                if (name == first.name) first.displayName else name,
                 { name = it.take(40) },
                 Modifier.fillMaxWidth(),
                 label = { Text(localized("名字（可不填，自动命名）")) },
                 singleLine = true,
             )
             TextButton(onClick = { expanded = !expanded }) {
-                Text(localized(if (expanded) "收起可选信息 ↑" else "颜色、季节和更多信息（可后补） ↓"))
+                Text(localized(if (expanded) "收起可选信息" else "可选信息"))
             }
             RevealPanel(expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -552,11 +534,10 @@ fun QuickGarmentEditor(
                         fontSize = 13.sp,
                     )
                     Text(
-                        similar.take(3).joinToString(" · ") { "${it.name}（${it.location}）" },
+                        similar.take(3).joinToString(" · ") { "${it.displayName} (${storageLabel(it.location)})" },
                         color = Muted,
                         fontSize = 12.sp,
                     )
-                    Text(localized("仅按你填写的类别和颜色对照，方便买前看一眼。"), color = Muted, fontSize = 11.sp)
                 }
             }
         }
@@ -592,14 +573,14 @@ fun LightGarmentDetail(
     var move by remember { mutableStateOf(false) }
     var archive by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        DetailTop("衣物档案", onBack, "FIND IT. STYLE IT.")
+        DetailTop("衣物档案", onBack)
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item { GarmentArt(g, Modifier.fillMaxWidth().height(235.dp).clip(Panel)) }
             item {
-                Text(g.name, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                Text(g.displayName, fontSize = 26.sp, fontWeight = FontWeight.Black)
                 Text(localized("${g.category} · ${g.color} · ${g.season}"), color = Muted, fontSize = 13.sp)
             }
             item {
@@ -609,7 +590,7 @@ fun LightGarmentDetail(
                 ) {
                     Micro("LAST SAVED LOCATION", Teal)
                     Text(
-                        g.location,
+                        storageLabel(g.location),
                         color = Color.White,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
@@ -668,9 +649,8 @@ fun LightProfile(state: AppState, vm: WardrobeViewModel, navigate: (String) -> U
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { ModuleHeading("用到时，再来就好", "03 / YOUR OWN RHYTHM") }
+        item { ModuleHeading("资料与设置") }
         item { LanguageSelector() }
-        item { Text(localized("这里没有每日任务。你的衣物和灵感，会留在这里。"), color = Muted, lineHeight = 21.sp) }
         item {
             CollectionMetrics(
                 listOf(
@@ -680,23 +660,16 @@ fun LightProfile(state: AppState, vm: WardrobeViewModel, navigate: (String) -> U
                 )
             )
         }
-        item { ProfileRow("outfit", "收藏的搭配", "不用重新想，随时拿出一套") { navigate("saved") } }
-        item { ProfileRow("search", "买前看一眼", "同类同色的衣物，衣橱里是否已经有了") { navigate("compare") } }
-        item { ProfileRow("archive", "收纳位置", "换季搬动时，再整理就好") { navigate("locations") } }
-        item { ProfileRow("suitcase", "轻装出门", "少带几件，组合几套旅行穿搭") { navigate("capsules") } }
+        item { ProfileRow("outfit", "收藏的搭配") { navigate("saved") } }
+        item { ProfileRow("search", "买前看一眼") { navigate("compare") } }
+        item { ProfileRow("archive", "收纳位置") { navigate("locations") } }
+        item { ProfileRow("suitcase", "轻装出门") { navigate("capsules") } }
         item { BackupPanel(vm, state) }
-        item { SectionTitle("可选工具", "ONLY IF YOU NEED THEM") }
-        item {
-            Text(localized("喜欢记录时再用。不使用这些工具，也能完整找衣和获得搭配灵感。"),
-                color = Muted,
-                fontSize = 12.sp,
-                lineHeight = 19.sp,
-            )
-        }
-        item { ProfileRow("calendar", "穿搭日历", "提前安排，确认穿过时才写入历史") { navigate("calendar") } }
-        item { ProfileRow("care", "洗护记录", "仅手动维护，不影响默认推荐") { navigate("care") } }
-        item { ProfileRow("stats", "记录与统计", "只分析主动登记的数据") { navigate("statistics") } }
-        item { ProfileRow("user", "账号与设置", "切换空间、修改昵称、查看历史") { navigate("profile") } }
+        item { SectionTitle("可选工具") }
+        item { ProfileRow("calendar", "穿搭日历") { navigate("calendar") } }
+        item { ProfileRow("care", "洗护记录") { navigate("care") } }
+        item { ProfileRow("stats", "记录与统计") { navigate("statistics") } }
+        item { ProfileRow("user", "账号与设置") { navigate("profile") } }
     }
 }
 
@@ -706,12 +679,11 @@ fun PurchaseCompare(data: Wardrobe, onBack: () -> Unit, navigate: (String) -> Un
     var color by rememberSaveable { mutableStateOf("其他") }
     val matches = WardrobeSearch.similar(data.garments, category, color)
     Column(Modifier.fillMaxSize()) {
-        DetailTop("买前看一眼", onBack, "SHOP YOUR OWN WARDROBE")
+        DetailTop("买前看一眼", onBack)
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item { Text(localized("购物前，先看看自己已有的。"), fontSize = 22.sp, fontWeight = FontWeight.Black) }
             item { ChipRow(Categories, category) { category = it } }
             item {
                 ChipRow(
@@ -721,8 +693,7 @@ fun PurchaseCompare(data: Wardrobe, onBack: () -> Unit, navigate: (String) -> Un
                     color = if (it == "不限颜色") "其他" else it
                 }
             }
-            item { SectionTitle("已拥有 ${matches.size} 件", "ALREADY YOURS") }
-            item { Text(localized("按登记的类别与颜色对照，不识别照片，也不替你决定是否购买。"), color = Muted, fontSize = 12.sp) }
+            item { SectionTitle("已拥有 ${matches.size} 件") }
             if (matches.isEmpty()) item { EmptyPanel("没有同类记录", "可能还没录入，也可能这次确实需要一件新的。") }
             items(matches.chunked(2)) { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

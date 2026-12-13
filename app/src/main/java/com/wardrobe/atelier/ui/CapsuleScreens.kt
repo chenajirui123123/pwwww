@@ -32,7 +32,7 @@ private fun decodeLooks(text: String): List<List<Long>> =
 @Composable
 fun CapsulesScreen(data: Wardrobe, onBack: () -> Unit, navigate: (String) -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        DetailTop("轻装出门", onBack, "LESS TO PACK. MORE TO WEAR.")
+        DetailTop("轻装出门", onBack)
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -41,7 +41,6 @@ fun CapsulesScreen(data: Wardrobe, onBack: () -> Unit, navigate: (String) -> Uni
                 EditorialBanner(
                     "几件衣物\n多种可能",
                     "出门前，再整理这一小份。",
-                    "A SMALL TRAVEL CAPSULE",
                     R.drawable.capsule_stage,
                 )
             }
@@ -51,13 +50,6 @@ fun CapsulesScreen(data: Wardrobe, onBack: () -> Unit, navigate: (String) -> Uni
                     { navigate("capsulebuilder") },
                     Modifier.fillMaxWidth(),
                     icon = "plus",
-                )
-            }
-            item {
-                Text(localized("尽量复用已有衣物，留住几套旅行穿搭。行李勾选会保存，方便下次继续收拾。"),
-                    fontSize = 13.sp,
-                    lineHeight = 21.sp,
-                    color = Muted,
                 )
             }
             if (data.capsules.isEmpty()) item { EmptyPanel("下一趟，轻一点", "先选想要的套数和携带件数，看看衣橱能给出哪些组合。") }
@@ -73,7 +65,7 @@ fun CapsulesScreen(data: Wardrobe, onBack: () -> Unit, navigate: (String) -> Uni
                     )
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(c.name, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                            Text(c.displayName, fontSize = 20.sp, fontWeight = FontWeight.Black)
                             Text(localized("${c.items.size} 件 · ${c.looks.size} 套 · 已装 ${c.packed.size}/${c.items.size}"),
                                 fontSize = 12.sp,
                                 color = DeepTeal,
@@ -89,7 +81,7 @@ fun CapsulesScreen(data: Wardrobe, onBack: () -> Unit, navigate: (String) -> Uni
 
 @Composable
 fun CapsuleBuilder(state: AppState, vm: WardrobeViewModel, onBack: () -> Unit) {
-    var title by rememberSaveable { mutableStateOf("周末轻装") }
+    var title by rememberSaveable { mutableStateOf("") }
     var season by rememberSaveable { mutableStateOf("不限") }
     var count by rememberSaveable { mutableIntStateOf(3) }
     var limit by rememberSaveable { mutableIntStateOf(6) }
@@ -102,7 +94,7 @@ fun CapsuleBuilder(state: AppState, vm: WardrobeViewModel, onBack: () -> Unit) {
     val listState = rememberLazyListState()
     var discard by remember { mutableStateOf(false) }
     val back = {
-        if (lookText.isNotBlank() || title != "周末轻装" || notes.isNotBlank()) discard = true
+        if (lookText.isNotBlank() || title.isNotBlank() || notes.isNotBlank()) discard = true
         else onBack()
     }
     BackHandler { back() }
@@ -114,20 +106,20 @@ fun CapsuleBuilder(state: AppState, vm: WardrobeViewModel, onBack: () -> Unit) {
         message = ""
     }
     Column(Modifier.fillMaxSize().imePadding()) {
-        DetailTop("组合一份行李胶囊", back, "BUILD A SMALL CAPSULE")
+        DetailTop("组合一份行李胶囊", back)
         LazyColumn(
             Modifier.weight(1f),
             state = listState,
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item { Text(localized("少带几件，也能换着穿。"), fontSize = 24.sp, fontWeight = FontWeight.Black) }
             item {
                 AtelierTextField(
                     title,
                     { title = it.take(40) },
                     Modifier.fillMaxWidth(),
                     label = { Text(localized("这趟叫什么？")) },
+                    placeholder = { Text(localized("周末轻装")) },
                     singleLine = true,
                 )
             }
@@ -226,7 +218,6 @@ fun CapsuleBuilder(state: AppState, vm: WardrobeViewModel, onBack: () -> Unit) {
                     item {
                         SectionTitle(
                             "组合 ${index + 1}",
-                            "LOOK ${(index + 1).toString().padStart(2, '0')}",
                         )
                         OutfitBoard(
                             state.data.pieces(ids),
@@ -243,23 +234,16 @@ fun CapsuleBuilder(state: AppState, vm: WardrobeViewModel, onBack: () -> Unit) {
                     )
                 }
             }
-            item {
-                Text(localized("只组合已登记衣物，按类别、季节及颜色规则生成。鞋可在多套之间复用；套数以不同上下装或连衣裙计算。请自行检查天气、干净程度和贴身衣物等必需品。"),
-                    color = Muted,
-                    fontSize = 12.sp,
-                    lineHeight = 20.sp,
-                )
-            }
         }
         if (looks.isNotEmpty())
             Box(Modifier.fillMaxWidth().background(Color.White).padding(16.dp)) {
                 ActionButton(
                     "保存这份行李胶囊",
                     {
-                        vm.saveCapsule(Capsule(name = title, season = season, looks = looks, notes = notes), success = "行李胶囊已保存", after = onBack)
+                        vm.saveCapsule(Capsule(name = title.ifBlank { "周末轻装" }, systemName = title.isBlank(), season = season, looks = looks, notes = notes), success = "行李胶囊已保存", after = onBack)
                     },
                     Modifier.fillMaxWidth(),
-                    enabled = !busy && title.isNotBlank(),
+                    enabled = !busy,
                     icon = "check",
                 )
             }
@@ -280,7 +264,7 @@ fun CapsuleDetail(
     var editing by remember { mutableStateOf(false) }
     val pieces = state.data.pieces(c.items)
     Column(Modifier.fillMaxSize()) {
-        DetailTop(c.name, onBack, "YOUR TRAVEL CAPSULE", translateTitle = false)
+        DetailTop(c.displayName, onBack, translateTitle = false)
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -296,17 +280,10 @@ fun CapsuleDetail(
             }
             item { ChipRow(listOf("拿衣清单", "穿搭组合"), page) { page = it } }
             if (page == "拿衣清单") {
-                item {
-                    Text(localized("位置是上次登记的记录。勾选会保存在这份行李胶囊里，不计入穿着历史。"),
-                        fontSize = 12.sp,
-                        color = Muted,
-                        lineHeight = 20.sp,
-                    )
-                }
                 pieces
                     .groupBy { it.location }
                     .forEach { (place, clothes) ->
-                        item { SectionTitle(place, "${clothes.size} ITEMS") }
+                        item { SectionTitle(storageLabel(place), translate = false) }
                         items(clothes, key = { it.id }) { g ->
                             Row(
                                 Modifier.fillMaxWidth()
@@ -328,7 +305,7 @@ fun CapsuleDetail(
                                     },
                                 )
                                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                                    Text(g.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text(g.displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                     if (g.archived)
                                         Text(localized("已归档，出发前确认一下"), fontSize = 12.sp, color = Pink)
                                     else Text(localized(g.category), color = Muted, fontSize = 12.sp)
@@ -357,7 +334,6 @@ fun CapsuleDetail(
                     item {
                         SectionTitle(
                             "组合 ${index + 1}",
-                            "LOOK ${(index + 1).toString().padStart(2, '0')}",
                         )
                         OutfitBoard(
                             state.data.pieces(ids),
@@ -366,7 +342,7 @@ fun CapsuleDetail(
                     }
                     item {
                         Text(
-                            state.data.pieces(ids).joinToString(" · ") { it.name },
+                            state.data.pieces(ids).joinToString(" · ") { it.displayName },
                             fontSize = 12.sp,
                             lineHeight = 19.sp,
                             color = Muted,
@@ -376,7 +352,7 @@ fun CapsuleDetail(
             }
             if (c.notes.isNotBlank())
                 item {
-                    SectionTitle("另外记一下", "ONE MORE THING")
+                    SectionTitle("另外记一下")
                     Text(c.notes, lineHeight = 22.sp)
                 }
             item {
@@ -393,7 +369,7 @@ fun CapsuleDetail(
         }
     if (editing)
         CapsuleInfoDialog(c, { editing = false }) { name, notes ->
-            vm.saveCapsule(c.copy(name = name, notes = notes), success = "已更新", after = { editing = false })
+            vm.saveCapsule(c.copy(name = name, systemName = c.systemName && name == c.name, notes = notes), success = "已更新", after = { editing = false })
         }
 }
 
@@ -408,7 +384,7 @@ private fun CapsuleInfoDialog(c: Capsule, onDismiss: () -> Unit, onSave: (String
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AtelierTextField(
-                    name,
+                    if (name == c.name) c.displayName else name,
                     { name = it.take(40) },
                     label = { Text(localized("名称")) },
                     singleLine = true,

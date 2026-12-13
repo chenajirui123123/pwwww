@@ -176,34 +176,19 @@ fun CodeLabel(code: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ModuleHeading(title: String, code: String, action: String? = null, onAction: () -> Unit = {}) {
-    val number = code.substringBefore(" / ")
-    val label = code.substringAfter(" / ")
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.background(Ink, SmallPanel).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                Numeral(number, size = 24.sp, color = Teal)
-            }
-            Spacer(Modifier.width(8.dp))
-            Micro(label, Ink)
-            Spacer(Modifier.width(12.dp))
-            HorizontalDivider(Modifier.weight(1f), color = Line)
-            Spacer(Modifier.width(10.dp))
-            Slashes(color = Ink.copy(alpha = .25f))
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(localized(title),
-                Modifier.weight(1f),
-                fontSize = 26.sp,
-                lineHeight = 32.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = (-.7).sp,
-            )
-            if (action != null) ActionButton(action, onAction, icon = "plus")
-        }
+fun ModuleHeading(title: String, action: String? = null, onAction: () -> Unit = {}) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(localized(title),
+            Modifier.weight(1f),
+            fontSize = 26.sp,
+            lineHeight = 32.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = (-.7).sp,
+        )
+        if (action != null) ActionButton(action, onAction, icon = "plus")
     }
 }
 
@@ -262,7 +247,6 @@ fun AtelierNavigation(selected: Int, onSelect: (Int) -> Unit) {
 fun EditorialBanner(
     title: String,
     subtitle: String,
-    code: String,
     image: Int,
     modifier: Modifier = Modifier,
     large: Boolean = false,
@@ -296,11 +280,6 @@ fun EditorialBanner(
             Modifier.padding(18.dp).widthIn(max = if (large) 230.dp else 180.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(3.dp, 12.dp).background(Pink))
-                Spacer(Modifier.width(6.dp))
-                Micro(code, DeepTeal)
-            }
             Text(localized(title),
                 fontSize = if (large) 31.sp else 23.sp,
                 lineHeight = if (large) 39.sp else 30.sp,
@@ -309,10 +288,6 @@ fun EditorialBanner(
                 color = Ink,
             )
             Text(localized(subtitle), fontSize = 11.sp, lineHeight = 17.sp, color = Muted)
-            if (large) {
-                Spacer(Modifier.height(16.dp))
-                Micro("YOUR WARDROBE. YOUR RHYTHM.", Ink)
-            }
         }
         Box(Modifier.align(Alignment.BottomEnd).padding(12.dp)) { Slashes(color = Pink) }
     }
@@ -343,7 +318,7 @@ fun CollectionMetrics(values: List<Pair<Int, String>>) {
                         size = if (value >= 10000) 22.sp else if (value >= 1000) 26.sp else 32.sp,
                         color = if (i == 1) Teal else Color.White,
                     )
-                    Text(localized(label.replace('\n', ' ')), color = Color(0xFFC3CECB), fontSize = 10.sp)
+                    Text(localized(label).replace('\n', ' '), color = Color(0xFFC3CECB), fontSize = 10.sp)
                 }
             else
                 Row(

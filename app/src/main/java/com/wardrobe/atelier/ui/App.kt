@@ -64,7 +64,7 @@ fun WardrobeApp(vm: WardrobeViewModel) {
     var knownOwner by rememberSaveable { mutableStateOf<Long?>(null) }
     val snack = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
-    LaunchedEffect(state.message) {
+    LaunchedEffect(state.message, LanguagePreferences.english) {
         state.message?.let {
             snack.showSnackbar(localized(it))
             vm.clearMessage()
@@ -202,7 +202,7 @@ fun WardrobeApp(vm: WardrobeViewModel) {
                         title = { Text(localized("用这张图片记一件衣服"), fontWeight = FontWeight.Bold) },
                         text = {
                             Text(
-                                "存入：${state.account?.nickname}。图片会放入新衣物草稿，补上类别和位置后再保存。当前未完成的页面会保留。"
+                                localized("存入衣橱") + " · " + state.account?.displayNickname.orEmpty()
                             )
                         },
                         dismissButton = {
@@ -252,11 +252,7 @@ private fun BrandBar(onProfile: () -> Unit) {
             }
             Spacer(Modifier.width(9.dp))
             Text(localized("衣序"), fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = (-.6).sp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Micro("YIXU / LIGHT", Ink)
-                Micro("LESS INPUT. MORE IDEAS.", Muted)
-            }
+            Spacer(Modifier.weight(1f))
             IconTap("user", "个人中心", onProfile)
         }
         HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Line)
@@ -292,9 +288,7 @@ fun AuthScreen(actions: AccountActions, busy: Boolean) {
                 fontSize = 25.sp,
                 fontWeight = FontWeight.Black,
             )
-            Micro("PERSONAL WARDROBE / OFFLINE EDITION", DeepTeal)
         }
-        Text(localized("从一件衣物开始，整理属于你的日常。"), color = Muted, fontSize = 13.sp)
         AtelierTextField(
             username,
             { username = it },
@@ -366,11 +360,10 @@ fun AuthScreen(actions: AccountActions, busy: Boolean) {
 @Composable
 private fun PageHeading(
     title: String,
-    code: String,
     action: String? = null,
     onAction: () -> Unit = {},
 ) {
-    ModuleHeading(title, code, action, onAction)
+    ModuleHeading(title, action, onAction)
 }
 
 @Composable
@@ -389,16 +382,14 @@ fun ClosetScreen(data: Wardrobe, navigate: (String) -> Unit) {
                 (season == "全部季节" || it.season == season) &&
                 (color == "全部颜色" || it.color == color) &&
                 (location == "全部位置" || it.location == location) &&
-                (search.isBlank() ||
-                    "${it.name} ${it.brand} ${it.location} ${it.color}"
-                        .contains(search.trim(), true))
+                matchesLocalized(it, search)
         }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { PageHeading("我的衣橱", "01 / COLLECTION", "录入衣物") { navigate("garment/0") } }
+        item { PageHeading("我的衣橱", "录入衣物") { navigate("garment/0") } }
         item { Hero() }
         item {
             CollectionMetrics(
@@ -429,7 +420,7 @@ fun ClosetScreen(data: Wardrobe, navigate: (String) -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ChipRow(listOf("全部季节") + Seasons, season) { season = it }
                     ChipRow(listOf("全部颜色") + PaletteNames, color) { color = it }
-                    ChipRow(listOf("全部位置") + data.locations, location) { location = it }
+                    ChipRow(listOf("全部位置") + data.locations, location, { if (it == "全部位置") localized(it) else storageLabel(it) }) { location = it }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(localized("查看已归档衣物"), fontSize = 13.sp)
                         Switch(archived, { archived = it })
@@ -499,12 +490,11 @@ fun OutfitsScreen(data: Wardrobe, navigate: (String) -> Unit) {
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { PageHeading("搭配实验室", "02 / OUTFIT STUDIO", "新建搭配") { navigate("outfit/0") } }
+        item { PageHeading("搭配实验室", "新建搭配") { navigate("outfit/0") } }
         item {
             EditorialBanner(
                 "熟悉的衣物\n新的组合",
                 "每一套搭配，都是你的灵感。",
-                "COMPOSE YOUR LOOK",
                 R.drawable.studio_stage,
             )
         }
@@ -536,7 +526,7 @@ fun OutfitsScreen(data: Wardrobe, navigate: (String) -> Unit) {
                 }
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(o.name, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                        Text(o.displayName, fontWeight = FontWeight.Bold, fontSize = 19.sp)
                         Spacer(Modifier.height(4.dp))
                         Text(localized("${o.items.size} 件单品 · ${if(data.pieces(o.items).all{it.care==Care.READY&&!it.archived}) "随时可穿" else "查看衣物状态"}"),
                             fontSize = 12.sp,
@@ -564,7 +554,7 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { PageHeading("穿搭日历", "03 / DAILY PLANNER", "安排计划") { navigate("plan/0/$date") } }
+        item { PageHeading("穿搭日历", "安排计划") { navigate("plan/0/$date") } }
         item {
             Column(
                 Modifier.background(Color.White, Panel).border(1.dp, Line, Panel).padding(14.dp)
@@ -688,7 +678,7 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
                     Box(Modifier.width(4.dp).height(34.dp).background(Teal))
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(p.title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text(p.displayTitle, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         Text(localized("${p.items.size} 件单品 · 计划"), color = Muted, fontSize = 12.sp)
                     }
                     IconTap("edit", "调整计划", { navigate("plan/${p.id}/$date") })
@@ -696,7 +686,7 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
                 }
                 if (p.notes.isNotBlank()) Text(p.notes, color = Muted, fontSize = 12.sp)
                 Text(
-                    data.pieces(p.items).joinToString(" · ") { it.name },
+                    data.pieces(p.items).joinToString(" · ") { it.displayName },
                     fontSize = 12.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -743,7 +733,7 @@ fun WearRow(w: Wear, data: Wardrobe, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(localized(w.date), fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text(
-                data.pieces(w.items).joinToString("、") { it.name },
+                data.pieces(w.items).joinToString(" · ") { it.displayName },
                 fontSize = 12.sp,
                 color = Muted,
                 maxLines = 2,
@@ -751,7 +741,7 @@ fun WearRow(w: Wear, data: Wardrobe, onClick: () -> Unit) {
             )
             if (w.notes.isNotBlank())
                 Text(
-                    w.notes,
+                    w.displayNotes,
                     fontSize = 11.sp,
                     color = Muted,
                     maxLines = 1,
@@ -773,12 +763,11 @@ fun CareScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewModel
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { PageHeading("洗护工作台", "04 / CARE STATION") }
+        item { PageHeading("洗护工作台") }
         item {
             EditorialBanner(
                 "照顾衣物\n照顾日常",
                 "${data.active.count { it.care != Care.READY }} 件有待处理的手动标记",
-                "CARE & RENEW",
                 R.drawable.care_stage,
             )
         }
@@ -811,8 +800,8 @@ fun CareScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewModel
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(g.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 2)
-                    Text(g.location, color = Muted, fontSize = 12.sp)
+                    Text(g.displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 2)
+                    Text(storageLabel(g.location), color = Muted, fontSize = 12.sp)
                     Spacer(Modifier.height(4.dp))
                     TextButton(
                         onClick = {
@@ -860,7 +849,7 @@ fun StatsScreen(data: Wardrobe, navigate: (String) -> Unit) {
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { PageHeading("衣橱观察", "05 / INSIGHTS") }
+        item { PageHeading("衣橱观察") }
         item { ChipRow(listOf("近30天", "全部时间"), period) { period = it } }
         item {
             Row(
@@ -903,7 +892,7 @@ fun StatsScreen(data: Wardrobe, navigate: (String) -> Unit) {
                     }
             }
         }
-        item { SectionTitle("类别分布", "CATEGORY MIX") }
+        item { SectionTitle("类别分布") }
         item {
             Column(
                 Modifier.background(Color.White, Panel).padding(16.dp),
@@ -928,7 +917,7 @@ fun StatsScreen(data: Wardrobe, navigate: (String) -> Unit) {
                 Text(localized("类别和记录覆盖仅统计未归档衣物。"), fontSize = 11.sp, color = Muted)
             }
         }
-        item { SectionTitle("记录较多的单品", "MOST RECORDED") }
+        item { SectionTitle("记录较多的单品") }
         if (frequencies.none { it.second > 0 })
             item { Text(localized("主动记录穿着后，这里会展示登记次数。"), color = Muted, fontSize = 13.sp) }
         items(frequencies.filter { it.second > 0 }.take(5), key = { it.first.id }) { (g, n) ->
@@ -941,13 +930,13 @@ fun StatsScreen(data: Wardrobe, navigate: (String) -> Unit) {
             ) {
                 GarmentArt(g, Modifier.size(54.dp))
                 Spacer(Modifier.width(12.dp))
-                Text(g.name, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(g.displayName, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Numeral("$n", size = 30.sp, color = Pink)
                 Text(localized(" 次"), fontSize = 12.sp, color = Muted)
             }
         }
         item {
-            SectionTitle("重新发现", "REDISCOVER")
+            SectionTitle("重新发现")
             ChipRow(listOf("30天", "60天", "90天"), idle) { idle = it }
             Spacer(Modifier.height(8.dp))
             Text(localized("距离最后记录的天数；没有记录时从录入日计算。没有登记不代表没有穿过。"), fontSize = 11.sp, color = Muted)
@@ -965,7 +954,7 @@ fun StatsScreen(data: Wardrobe, navigate: (String) -> Unit) {
                     .clickable { navigate("detail/${g.id}") }
                     .padding(12.dp)
             ) {
-                Text(g.name, Modifier.weight(1f), fontSize = 14.sp)
+                Text(g.displayName, Modifier.weight(1f), fontSize = 14.sp)
                 Text(localized("${data.idleDays(g)} 天无记录"), color = Pink, fontSize = 12.sp)
             }
         }

@@ -4,15 +4,15 @@
 
 衣序是一款使用 **Kotlin + Jetpack Compose** 开发的本机离线 Android 衣橱应用。围绕快速录入、按位置找衣、可控随机搭配和旅行装箱设计，不要求每天登记穿着或洗衣服。
 
-架构分支版本 `2.0.0-alpha5` · 本机离线 · 支持男装、女装与中性款式
+架构分支版本 `2.0.0-alpha6` · 本机离线 · 支持男装、女装与中性款式
 
-[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha5-debug.apk?raw=true) · [查看操作录像](docs/screenshots-light/final/motion-light.mp4) · [验证记录](docs/架构重构验证记录.md)
+[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha6-debug.apk?raw=true) · [查看操作录像](docs/screenshots-light/final/motion-light.mp4) · [验证记录](docs/架构重构验证记录.md)
 
 ## 中文 / English
 
-从欢迎页，或进入 **我的 → 语言 / Language**，选择 **简体中文** 或 **English**。切换立即生效，下次打开应用会保留选择。衣物名称、收纳位置、备注及已有示例数据保留原文，不会被改写。
+从欢迎页，或进入 **我的 → 语言**，选择 **简体中文** 或 **English**。切换立即生效，下次打开应用会保留选择。示例衣物、默认收纳位置和自动生成的名称随语言切换。自己填写的名称、位置和备注保留原文。
 
-Choose **简体中文** or **English** on the welcome screen or in **My space → Language**. Your selection is saved on this device. User-entered names, locations and notes stay unchanged. English color and category keywords can also find existing items.
+Choose **Simplified Chinese** or **English** on the welcome screen or in **My space → Language**. Your selection is saved on this device. User-entered names, locations and notes stay unchanged. Demo items, built-in locations and generated names follow the selected language. You can search by their English names, locations, colors and categories.
 
 <table>
 <tr><th>Language selection</th><th>Outfit inspiration</th><th>My space</th></tr>
@@ -99,7 +99,7 @@ Choose **简体中文** or **English** on the welcome screen or in **My space �
 
 ## 安装体验
 
-1. 在 Android 手机上下载 [Yixu-Light-2.0.0-alpha5-debug.apk](apk/Yixu-Light-2.0.0-alpha5-debug.apk?raw=true)。
+1. 在 Android 手机上下载 [Yixu-Light-2.0.0-alpha6-debug.apk](apk/Yixu-Light-2.0.0-alpha6-debug.apk?raw=true)。
 2. 根据系统提示允许本次安装，安装后打开“衣序轻量版”。
 3. 选择“直接开始我的衣橱”即可使用；也可选择“先逛逛示例衣橱”体验独立的演示空间。
 4. 如需密码保护，可在本机建立独立账号。无需部署服务器或注册在线账号。
@@ -210,4 +210,4 @@ ANDROID_SERIAL=emulator-5556 ./scripts/verify-light-macos.sh
 
 本仓库当前交付衣序轻量版，来自原版 `5d34771` 的独立开发分支；当前架构版本在 `architecture/layered-mvvm` 分支维护。
 
-`apk/` 中的 1.0 / 1.1 安装包，以及 `docs/测试记录.md` 和旧截图目录是保留的历史资料。体验当前版本请使用 **Yixu-Light-2.0.0-alpha5-debug.apk**，本次验证见[架构重构验证记录](docs/架构重构验证记录.md)。
+`apk/` 中的 1.0 / 1.1 安装包，以及 `docs/测试记录.md` 和旧截图目录是保留的历史资料。体验当前版本请使用 **Yixu-Light-2.0.0-alpha6-debug.apk**，本次验证见[架构重构验证记录](docs/架构重构验证记录.md)。

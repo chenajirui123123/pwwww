@@ -36,7 +36,7 @@ fun ProfileScreen(
     var newPass by remember { mutableStateOf("") }
     var confirmPass by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
-        DetailTop("个人中心", onBack, "PERSONAL / SPACE")
+        DetailTop("个人中心", onBack)
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -54,7 +54,7 @@ fun ProfileScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            account.nickname.take(1),
+                            account.displayNickname.take(1),
                             fontSize = 30.sp,
                             fontWeight = FontWeight.Black,
                             color = Ink,
@@ -63,7 +63,7 @@ fun ProfileScreen(
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            account.nickname,
+                            account.displayNickname,
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
@@ -81,27 +81,17 @@ fun ProfileScreen(
                     IconTap("edit", "修改昵称", { rename = true }, Teal)
                 }
             }
-            item { ProfileRow("clock", "穿着历史", "查看、修正与撤销实际记录") { navigate("history") } }
-            item { ProfileRow("care", "洗护历史", "每一次状态变化都有记录") { navigate("carehistory") } }
-            item { ProfileRow("archive", "收纳位置", "管理衣柜、鞋架与收纳空间") { navigate("locations") } }
+            item { ProfileRow("clock", "穿着历史") { navigate("history") } }
+            item { ProfileRow("care", "洗护历史") { navigate("carehistory") } }
+            item { ProfileRow("archive", "收纳位置") { navigate("locations") } }
             if (account.username !in setOf("wardrobe_demo", "wardrobe_local"))
-                item { ProfileRow("user", "修改密码", "保护本机账号", Modifier.testTag("profile.password.open")) { passwordDialog = true } }
+                item { ProfileRow("user", "修改密码", modifier = Modifier.testTag("profile.password.open")) { passwordDialog = true } }
             item { backupContent() }
             item {
                 Column(
                     Modifier.background(Color.White, Panel).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    Micro("ABOUT / 衣序轻量版 2.0")
-                    Text(localized("让衣物有归处，让穿搭有灵感。"), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text(localized("本机离线保存。无需每天维护洗护或穿着状态；找衣与搭配不依赖这些记录。不同账号的数据彼此独立。"),
-                        color = Muted,
-                        fontSize = 12.sp,
-                    )
-                    Text(localized("计划不会自动计入穿着次数；历史不会在 30 天后自动删除。统计页的 30 / 60 / 90 天仅用于查看无记录的时长，不代表衣物没有穿过。"),
-                        color = Muted,
-                        fontSize = 12.sp,
-                    )
                     Text(localized("卸载应用或清除应用数据会移除本机内容，请提前导出备份。"), color = Pink, fontSize = 12.sp)
                 }
             }
@@ -117,7 +107,7 @@ fun ProfileScreen(
             title = { Text(localized("修改昵称")) },
             text = {
                 AtelierTextField(
-                    nick,
+                    if (nick == account.nickname) account.displayNickname else nick,
                     { nick = it.take(20) },
                     singleLine = true,
                     label = { Text(localized("昵称")) },
@@ -128,7 +118,10 @@ fun ProfileScreen(
             confirmButton = {
                 TextButton(
                     enabled = !state.busy,
-                    onClick = { actions.updateNickname(nick) { rename = false } },
+                    onClick = {
+                        if (nick == account.nickname) rename = false
+                        else actions.updateNickname(nick) { rename = false }
+                    },
                     modifier = Modifier.testTag("profile.rename.save"),
                 ) {
                     Text(localized("保存"))
@@ -210,7 +203,7 @@ fun ProfileScreen(
 }
 
 @Composable
-fun ProfileRow(icon: String, title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun ProfileRow(icon: String, title: String, subtitle: String = "", modifier: Modifier = Modifier, translate: Boolean = true, onClick: () -> Unit) {
     Row(
         modifier.fillMaxWidth()
             .background(Color.White, SmallPanel)
@@ -227,8 +220,8 @@ fun ProfileRow(icon: String, title: String, subtitle: String, modifier: Modifier
         }
         Spacer(Modifier.width(15.dp))
         Column(Modifier.weight(1f)) {
-            Text(localized(title), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(localized(subtitle), color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(if (translate) localized(title) else title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            if (subtitle.isNotBlank()) Text(if (translate) localized(subtitle) else subtitle, color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
         }
         Glyph("arrow", Modifier.size(18.dp), Muted)
     }
@@ -241,7 +234,7 @@ fun LocationScreen(data: Wardrobe, vm: WardrobeViewModel, onBack: () -> Unit) {
     var editValue by remember { mutableStateOf("") }
     var removing by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize()) {
-        DetailTop("收纳位置", onBack, "STORAGE / LOCATIONS")
+        DetailTop("收纳位置", onBack)
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -272,22 +265,22 @@ fun LocationScreen(data: Wardrobe, vm: WardrobeViewModel, onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(name, fontWeight = FontWeight.Bold)
+                        Text(storageLabel(name), fontWeight = FontWeight.Bold)
                         Text(
-                            "${data.garments.count{it.location==name}} 件衣物（含归档）",
+                            localized("${data.garments.count{it.location==name}} 件衣物（含归档）"),
                             color = Muted,
                             fontSize = 12.sp,
                         )
                     }
                     IconTap(
                         "edit",
-                        "重命名$name",
+                        localized("重命名") + " " + storageLabel(name),
                         {
                             editing = name
                             editValue = name
                         },
                     )
-                    IconTap("close", "删除$name", { removing = name })
+                    IconTap("close", localized("删除") + " " + storageLabel(name), { removing = name })
                 }
             }
         }
@@ -297,7 +290,7 @@ fun LocationScreen(data: Wardrobe, vm: WardrobeViewModel, onBack: () -> Unit) {
             onDismissRequest = { editing = null },
             shape = Panel,
             title = { Text(localized("重命名位置")) },
-            text = { AtelierTextField(editValue, { editValue = it.take(40) }, singleLine = true) },
+            text = { AtelierTextField(if (editValue == editing) storageLabel(editValue) else editValue, { editValue = it.take(40) }, singleLine = true) },
             dismissButton = { TextButton(onClick = { editing = null }) { Text(localized("取消")) } },
             confirmButton = {
                 TextButton(
@@ -330,7 +323,7 @@ fun HistoryScreen(data: Wardrobe, onBack: () -> Unit, navigate: (String) -> Unit
                 (showVoided || !it.voided)
         }
     Column(Modifier.fillMaxSize()) {
-        DetailTop("穿着历史", onBack, "HISTORY / RETAINED")
+        DetailTop("穿着历史", onBack)
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -385,7 +378,7 @@ fun CareHistory(data: Wardrobe, onBack: () -> Unit, garmentId: Long = 0) {
                 (to.isBlank() || it.time.take(10) <= to)
         }
     Column(Modifier.fillMaxSize()) {
-        DetailTop("洗护历史", onBack, "CARE / TIMELINE")
+        DetailTop("洗护历史", onBack)
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -418,7 +411,7 @@ fun CareHistory(data: Wardrobe, onBack: () -> Unit, garmentId: Long = 0) {
                     if (g != null) GarmentArt(g, Modifier.size(58.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(g?.name ?: "历史衣物", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(g?.displayName ?: localized("历史衣物"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(localized("${log.before.label} → ${log.after.label}"),
                             color = Ink,
                             fontSize = 13.sp,
