@@ -2,6 +2,14 @@
 
 本文件记录 `architecture/layered-mvvm` 分支的 Android 预览版。已安装同签名衣序轻量版的用户可以直接覆盖安装。升级前请先保存正在编辑的内容。[安装包校验值](apk/SHA256SUMS.txt)
 
+## 2.0.0-alpha12 · 2026-12-13
+
+- 「我的」直接显示账号资料。修改昵称、穿着历史、洗护历史、收纳位置、备份、改密和退出账号都可在本页操作。
+- 点三项衣橱数字即可原位展开「衣橱观察」，查看近 30 天或全部时间的记录；再次点击即可收起。
+- 移除「买前看一眼」和新衣录入时附带的同类衣物提示。衣橱仍支持按类别和颜色找衣。
+
+[查看「我的」](docs/screenshots-light/final/profile-overview.png) · [查看统计](docs/screenshots-light/final/profile-insights.png) · [下载 alpha12 APK](apk/Yixu-Light-2.0.0-alpha12-debug.apk?raw=true)
+
 ## 2.0.0-alpha11 · 2026-12-13
 
 - 旅行胶囊并入穿搭日历。「旅行日程」集中管理行程、已有胶囊和装箱清单，「我的」里的「轻装出门」入口已移除。

@@ -62,19 +62,6 @@ object WardrobeSearch {
             .filter { it.isNotBlank() && it != "的" }
             .all { searchable.contains(it) }
     }
-
-    fun similar(
-        items: List<Garment>,
-        category: String,
-        color: String,
-        excluding: Long = 0,
-    ): List<Garment> =
-        items.filter {
-            !it.archived &&
-                it.id != excluding &&
-                it.category == category &&
-                (color == "其他" || it.color == color)
-        }
 }
 
 data class InspirationRequest(

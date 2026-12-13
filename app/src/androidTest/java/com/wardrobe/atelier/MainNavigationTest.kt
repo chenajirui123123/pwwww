@@ -37,6 +37,30 @@ class MainNavigationTest {
         override fun after() { LocalStore(context).use { it.logout() } }
     }).around(ui)
 
+    @Test fun profileActionsAreAvailableWithoutOpeningSettingsOrInsights() {
+        ui.waitUntil(10000) { ui.onAllNodes(isTab).fetchSemanticsNodes().size == 4 }
+        tab("我的").performClick()
+        val profile = ui.onNodeWithTag("profile.list")
+        ui.onNodeWithTag("profile.metrics").assertHasClickAction()
+        ui.onNodeWithContentDescription("修改昵称").assertHasClickAction()
+
+        listOf("收藏的搭配", "穿着历史", "洗护历史", "收纳位置", "修改密码",
+            "导出加密备份", "从备份恢复", "退出当前账号").forEach { label ->
+            profile.performScrollToNode(hasText(label))
+            ui.onNodeWithText(label).assertIsDisplayed().assertHasClickAction()
+            tab("我的").assertIsSelected()
+        }
+        profile.performScrollToNode(hasText("导出加密备份"))
+        ui.onNodeWithText("导出加密备份").performClick()
+        ui.onNodeWithText("设置备份口令").assertIsDisplayed()
+        ui.onNodeWithText("取消").performClick()
+        profile.performScrollToNode(hasText("穿着历史"))
+        ui.onNodeWithText("穿着历史").performClick()
+        ui.onNodeWithText("记录实际穿着").assertExists()
+        ui.onNodeWithContentDescription("返回").performClick()
+        tab("我的").assertIsSelected()
+    }
+
     @Test fun calendarAndCareRetainTheirStateAcrossTabsAndDetails() {
         ui.waitUntil(10000) { ui.onAllNodes(isTab).fetchSemanticsNodes().size == 4 }
         tab("衣橱").assertIsSelected()
@@ -55,7 +79,7 @@ class MainNavigationTest {
         ui.onNodeWithText("可穿 → 待洗").assertExists()
         ui.onNodeWithContentDescription("返回").performClick()
 
-        ui.onNodeWithContentDescription("个人中心").performClick()
+        ui.onNodeWithContentDescription("我的").performClick()
         tab("我的").assertIsSelected()
         tab("洗护记录").performClick()
         ui.onNodeWithText("开始清洗 →").performScrollTo().assertIsDisplayed()

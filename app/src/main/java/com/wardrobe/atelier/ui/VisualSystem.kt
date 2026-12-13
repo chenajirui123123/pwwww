@@ -301,11 +301,16 @@ fun EditorialBanner(
 }
 
 @Composable
-fun CollectionMetrics(values: List<Pair<Int, String>>) {
+fun CollectionMetrics(
+    values: List<Pair<Int, String>>,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     val stacked = values.any { it.first >= 100 } || LocalDensity.current.fontScale > 1.2f
     Row(
         Modifier.fillMaxWidth()
             .clip(Panel)
+            .then(modifier)
             .background(Ink)
             .registrationMarks(Color.White.copy(alpha = .18f))
             .padding(horizontal = 12.dp, vertical = 13.dp),
@@ -342,6 +347,7 @@ fun CollectionMetrics(values: List<Pair<Int, String>>) {
                     Text(localized(label), color = Color(0xFFC3CECB), fontSize = 10.sp, lineHeight = 15.sp)
                 }
         }
+        trailing?.invoke()
     }
 }
 

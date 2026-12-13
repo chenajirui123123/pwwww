@@ -105,7 +105,6 @@ fun DetailRouter(
                 ?.let { GarmentDetail(it, data, vm, onBack, navigate) } ?: Missing(onBack)
         "inspire" -> InspirationScreen(state, vm, navigate, id, onBack)
         "saved" -> SavedLooks(data, onBack, navigate)
-        "compare" -> PurchaseCompare(data, onBack, navigate)
         "batch" -> BatchPhotoEntry(state, vm, onBack)
         "trips", "capsules" -> CalendarTrips(data, date, onBack, navigate)
         "trip" -> {
@@ -134,8 +133,6 @@ fun DetailRouter(
         // Older saved navigation stacks can still point to these former detail pages.
         "calendar" -> OptionalTool("穿搭日历", onBack) { CalendarScreen(data, navigate, vm) }
         "care" -> OptionalTool("洗护记录", onBack) { CareScreen(data, navigate, vm) }
-        "statistics" -> OptionalTool("主动记录的统计", onBack) { StatsScreen(data, navigate) }
-        "profile" -> ProfileScreen(state, vm.accountActions, onBack, navigate) { BackupPanel(vm, state) }
         "locations" -> LocationScreen(data, vm, onBack)
         "history" -> HistoryScreen(data, onBack, navigate)
         "carehistory" -> CareHistory(data, onBack, id)

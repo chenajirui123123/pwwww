@@ -111,12 +111,6 @@ class DiscoveryTest {
     }
 
     @Test
-    fun colorComparisonOnlyUsesKnownAttributesAndExcludesArchived() {
-        val source = clothes + clothes[1].copy(id = 20, archived = true)
-        assertEquals(listOf(2L), WardrobeSearch.similar(source, "上装", "蓝色").map { it.id })
-    }
-
-    @Test
     fun legacyLaundryStateDoesNotSuppressLowMaintenanceSuggestions() {
         val source = clothes.map { it.copy(care = Care.WASHING) }
         assertTrue(InspirationEngine.generate(source).items.isNotEmpty())

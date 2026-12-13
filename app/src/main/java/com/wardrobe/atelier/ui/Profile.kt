@@ -4,6 +4,7 @@ import com.wardrobe.atelier.presentation.*
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -11,6 +12,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import java.time.LocalDate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -23,81 +30,105 @@ import com.wardrobe.atelier.domain.*
 fun ProfileScreen(
     state: AppState,
     actions: AccountActions,
-    onBack: () -> Unit,
     navigate: (String) -> Unit,
     backupContent: @Composable () -> Unit,
 ) {
     val account = state.account ?: return
     var rename by remember { mutableStateOf(false) }
-    var nick by rememberSaveable { mutableStateOf(account.nickname) }
+    var nick by rememberSaveable(account.nickname) { mutableStateOf(account.nickname) }
     var logout by remember { mutableStateOf(false) }
     var passwordDialog by remember { mutableStateOf(false) }
     var oldPass by remember { mutableStateOf("") }
     var newPass by remember { mutableStateOf("") }
     var confirmPass by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize()) {
-        DetailTop("个人中心", onBack)
-        LazyColumn(
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .background(Ink, Panel)
-                        .registrationMarks(Teal.copy(alpha = .35f))
-                        .padding(22.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var period by rememberSaveable { mutableStateOf("近30天") }
+    var idle by rememberSaveable { mutableStateOf("30天") }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().testTag("profile.list"),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(Ink, Panel)
+                    .registrationMarks(Teal.copy(alpha = .35f))
+                    .padding(22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(66.dp).background(Teal, Panel),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        Modifier.size(66.dp).background(Teal, Panel),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            account.displayNickname.take(1),
-                            fontSize = 30.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Ink,
-                        )
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            account.displayNickname,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                        )
-                        Micro(
-                            when (account.username) {
-                                "wardrobe_local" -> "本机空间 · 无需密码"
-                                "wardrobe_demo" -> "示例衣橱"
-                                else -> "@${account.username}"
-                            },
-                            Color(0xFFBDC8C5),
-                            Modifier.padding(top = 5.dp),
-                        )
-                    }
-                    IconTap("edit", "修改昵称", { rename = true }, Teal)
+                    Text(
+                        account.displayNickname.take(1),
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Ink,
+                    )
                 }
-            }
-            item { ProfileRow("clock", "穿着历史") { navigate("history") } }
-            item { ProfileRow("care", "洗护历史") { navigate("carehistory") } }
-            item { ProfileRow("archive", "收纳位置") { navigate("locations") } }
-            if (account.username !in setOf("wardrobe_demo", "wardrobe_local"))
-                item { ProfileRow("user", "修改密码", modifier = Modifier.testTag("profile.password.open")) { passwordDialog = true } }
-            item { backupContent() }
-            item {
-                Column(
-                    Modifier.background(Color.White, Panel).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp),
-                ) {
-                    Text(localized("卸载应用或清除应用数据会移除本机内容，请提前导出备份。"), color = Pink, fontSize = 12.sp)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        account.displayNickname,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                    Micro(
+                        when (account.username) {
+                            "wardrobe_local" -> "本机空间 · 无需密码"
+                            "wardrobe_demo" -> "示例衣橱"
+                            else -> "@${account.username}"
+                        },
+                        Color(0xFFBDC8C5),
+                        Modifier.padding(top = 5.dp),
+                    )
                 }
+                IconTap("edit", "修改昵称", {
+                    nick = account.nickname
+                    rename = true
+                }, Teal)
             }
-            item {
-                ActionButton("退出当前账号", { logout = true }, Modifier.fillMaxWidth().testTag("profile.logout.open"), secondary = true, enabled = !state.busy)
+        }
+        item(key = "metrics") {
+            val action = localized(if (expanded) "收起统计" else "展开统计")
+            val status = localized(if (expanded) "已展开" else "已收起")
+            CollectionMetrics(
+                values = listOf(
+                    state.data.active.size to "已录入\n衣物",
+                    state.data.outfits.size to "收藏\n搭配",
+                    state.data.active.map { it.location }.distinct().size to "收纳\n位置",
+                ),
+                modifier = Modifier.testTag("profile.metrics")
+                    .semantics { stateDescription = status }
+                    .clickable(role = Role.Button, onClickLabel = action) { expanded = !expanded },
+            ) {
+                Glyph("arrow", Modifier.size(17.dp).rotate(if (expanded) -90f else 90f), Teal)
             }
+        }
+        if (expanded) {
+            wardrobeInsights(state.data, period, { period = it }, idle, { idle = it }, navigate)
+        }
+        item(key = "language") { LanguageSelector() }
+        item(key = "favorites") { ProfileRow("outfit", "收藏的搭配") { navigate("saved") } }
+        item { ProfileRow("clock", "穿着历史") { navigate("history") } }
+        item { ProfileRow("care", "洗护历史") { navigate("carehistory") } }
+        item { ProfileRow("archive", "收纳位置") { navigate("locations") } }
+        if (account.username !in setOf("wardrobe_demo", "wardrobe_local"))
+            item { ProfileRow("user", "修改密码", modifier = Modifier.testTag("profile.password.open")) { passwordDialog = true } }
+        item { backupContent() }
+        item {
+            Column(
+                Modifier.background(Color.White, Panel).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                Text(localized("卸载应用或清除应用数据会移除本机内容，请提前导出备份。"), color = Pink, fontSize = 12.sp)
+            }
+        }
+        item {
+            ActionButton("退出当前账号", { logout = true }, Modifier.fillMaxWidth().testTag("profile.logout.open"), secondary = true, enabled = !state.busy)
         }
     }
     if (rename)
@@ -200,6 +231,143 @@ fun ProfileScreen(
             logout = false
             actions.logout()
         }
+}
+
+private fun LazyListScope.wardrobeInsights(
+    data: Wardrobe,
+    period: String,
+    selectPeriod: (String) -> Unit,
+    idle: String,
+    selectIdle: (String) -> Unit,
+    navigate: (String) -> Unit,
+) {
+    val since = if (period == "近30天") LocalDate.now().minusDays(29).toString() else "0000"
+    val wears = data.wears.filter { !it.voided && it.date >= since }
+    val active = data.active
+    val worn = active.count { g -> wears.any { g.id in it.items } }
+    val percentage = if (active.isEmpty()) 0 else worn * 100 / active.size
+    val frequencies =
+        active
+            .map { g -> g to wears.count { g.id in it.items } }
+            .sortedWith(
+                compareByDescending<Pair<Garment, Int>> { it.second }.thenBy { it.first.id }
+            )
+    item(key = "insights-heading") { ModuleHeading("衣橱观察") }
+    item { ChipRow(listOf("近30天", "全部时间"), period, onSelect = selectPeriod) }
+    item {
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(Panel)
+                .background(Ink)
+                .registrationMarks(Color.White.copy(alpha = .16f))
+                .padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(108.dp), contentAlignment = Alignment.Center) {
+                UtilizationRing(percentage / 100f, Modifier.fillMaxSize())
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Numeral("$percentage%", size = 34.sp, color = Color.White)
+                    Micro("RECORDED", Teal)
+                }
+            }
+            Spacer(Modifier.width(24.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Micro("穿着记录覆盖", Color(0xFFBBC9C5))
+                Numeral("$worn / ${active.size}", size = 38.sp, color = Color.White)
+                Text(localized("${period}有穿着记录的衣物"), color = Color(0xFFBBC9C5), fontSize = 11.sp)
+            }
+        }
+    }
+    item {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(
+                    wears.size.toString() to "穿着记录",
+                    data.active.size.toString() to "在用衣物",
+                    data.garments.count { it.archived }.toString() to "归档保留",
+                )
+                .forEach { (n, t) ->
+                    Column(
+                        Modifier.weight(1f).background(Color.White, SmallPanel).padding(14.dp)
+                    ) {
+                        Micro(t)
+                        Numeral(n, size = 34.sp)
+                    }
+                }
+        }
+    }
+    item { SectionTitle("类别分布") }
+    item {
+        Column(
+            Modifier.background(Color.White, Panel).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp),
+        ) {
+            Categories.forEach { c ->
+                val n = active.count { it.category == c }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(localized(c), fontSize = 12.sp, modifier = Modifier.width(52.dp))
+                    RatioBar(
+                        if (active.isEmpty()) 0f else n.toFloat() / active.size,
+                        Modifier.weight(1f).height(6.dp),
+                    )
+                    Text(localized(n.toString()),
+                        Modifier.width(30.dp).padding(start = 10.dp),
+                        fontFamily = TechnicalFont,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            Text(localized("类别和记录覆盖仅统计未归档衣物。"), fontSize = 11.sp, color = Muted)
+        }
+    }
+    item { SectionTitle("记录较多的单品") }
+    if (frequencies.none { it.second > 0 })
+        item { Text(localized("主动记录穿着后，这里会展示登记次数。"), color = Muted, fontSize = 13.sp) }
+    items(frequencies.filter { it.second > 0 }.take(5), key = { "rank/${it.first.id}" }) { (g, n) ->
+        Row(
+            Modifier.fillMaxWidth()
+                .background(Color.White, SmallPanel)
+                .clickable { navigate("detail/${g.id}") }
+                .padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GarmentArt(g, Modifier.size(54.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(g.displayName, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Numeral("$n", size = 30.sp, color = Pink)
+            Text(localized(" 次"), fontSize = 12.sp, color = Muted)
+        }
+    }
+    item {
+        SectionTitle("重新发现")
+        ChipRow(listOf("30天", "60天", "90天"), idle, onSelect = selectIdle)
+        Spacer(Modifier.height(8.dp))
+        Text(localized("距离最后记录的天数；没有记录时从录入日计算。没有登记不代表没有穿过。"), fontSize = 11.sp, color = Muted)
+    }
+    val forgotten =
+        active
+            .filter { data.idleDays(it) >= idle.removeSuffix("天").toInt() }
+            .sortedByDescending { data.idleDays(it) }
+    if (forgotten.isEmpty())
+        item { Text(localized("没有超过 $idle 未更新穿着记录的衣物。"), fontSize = 13.sp, color = Muted) }
+    items(forgotten, key = { "idle/${it.id}" }) { g ->
+        Row(
+            Modifier.fillMaxWidth()
+                .background(Color.White, SmallPanel)
+                .clickable { navigate("detail/${g.id}") }
+                .padding(12.dp)
+        ) {
+            Text(g.displayName, Modifier.weight(1f), fontSize = 14.sp)
+            Text(localized("${data.idleDays(g)} 天无记录"), color = Pink, fontSize = 12.sp)
+        }
+    }
+    item {
+        Text(localized("统计以有效实际穿着记录为依据，计划不计入次数。撤销记录后会即时重算，历史不会自动过期。"),
+            color = Muted,
+            fontSize = 11.sp,
+            lineHeight = 18.sp,
+        )
+    }
 }
 
 @Composable

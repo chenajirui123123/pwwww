@@ -2,9 +2,9 @@
 
 衣序是一款使用 **Kotlin + Jetpack Compose** 开发的本机离线 Android 衣橱应用。围绕快速录入、按位置找衣、可控随机搭配和旅行装箱设计，不要求每天登记穿着或洗衣服。
 
-架构分支版本 `2.0.0-alpha11` · 本机离线 · 支持男装、女装与中性款式
+架构分支版本 `2.0.0-alpha12` · 本机离线 · 支持男装、女装与中性款式
 
-[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha11-debug.apk?raw=true) · [更新说明](CHANGELOG.md) · [操作录像](docs/screenshots-light/final/motion-light.mp4)
+[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha12-debug.apk?raw=true) · [更新说明](CHANGELOG.md) · [操作录像](docs/screenshots-light/final/motion-light.mp4)
 
 ## 安排一套穿搭
 
@@ -24,6 +24,14 @@
 比如 1–10 日去杭州，点 5 日的 **安排计划**，就能从这趟行李里搭配。需要补选一件外套时，切到 **整个衣橱** 即可；切回行李范围后，当天已选的衣物会保留。要让外套也成为这趟的常备单品，可以打开胶囊里的 **编辑行李**。
 
 已有的装箱清单和推荐组合都在 **旅行日程 → 我的旅行胶囊**。同一份胶囊可以用于多段行程。打开其中一套推荐组合，点 **安排到日历**，选好日期保存后就能回到当天。登记实际穿着始终由用户确认。[查看旅行日期](docs/screenshots-light/final/trip-calendar.png) · [查看行李与整个衣橱的切换](docs/screenshots-light/final/trip-picker.png)
+
+## 在「我的」查看统计与管理账号
+
+昵称下方的数字栏显示在用衣物、收藏搭配和这些衣物使用的收纳位置数。点数字或右侧箭头，可在本页展开「衣橱观察」，查看穿着记录覆盖率、类别分布和常穿单品。再点一次即可收起。
+
+点昵称旁的铅笔修改昵称。同页可以切换语言，打开收藏、穿着历史、洗护历史和收纳位置，导出或恢复加密备份，以及退出账号。用密码注册的账号还可以在这里修改密码。
+
+[收起时的「我的」](docs/screenshots-light/final/profile-overview.png) · [展开后的统计](docs/screenshots-light/final/profile-insights.png)
 
 ## 中文 / English
 
@@ -98,7 +106,7 @@ Choose **Simplified Chinese** or **English** on the welcome screen or in **My sp
 | 换季整理、换柜子 | 多选衣物，批量更新收纳位置 |
 | 不知道今天穿什么 | 在衣橱首页点「穿搭灵感」，锁定喜欢的单品，换一件或换整套；支持暂时排除与收藏 |
 | 今天特别想穿某件衣服 | 在衣物详情选择“今天就想穿这件”，围绕它生成搭配 |
-| 准备买类似的衣服 | “买前看一眼”按类别和颜色展示已有衣物，帮助对照 |
+| 想看看衣橱里哪些衣服常穿 | 在「我的」点开三个数字，按近 30 天或全部时间查看穿着记录与类别分布 |
 | 准备旅行 | 尽量复用单品生成多套穿搭，保存旅行胶囊，按登记位置查看并勾选装箱清单 |
 | 已经有自己的搭配想法 | 手动选择衣物、保存搭配，之后查看完整单品与拿衣清单 |
 
@@ -108,7 +116,7 @@ Choose **Simplified Chinese** or **English** on the welcome screen or in **My sp
 
 ### 可选记录，不增加日常负担
 
-底部导航依次为 **衣橱、穿搭日历、洗护记录、我的**。在「穿搭日历」安排穿搭或登记实际穿着，在「洗护记录」手动更新衣物状态、查看洗护历史。统计仍在「我的 → 记录与统计」。
+底部导航依次为 **衣橱、穿搭日历、洗护记录、我的**。在「穿搭日历」安排穿搭或登记实际穿着，在「洗护记录」手动更新衣物状态、查看洗护历史。在「我的」点数字栏即可展开或收起统计。
 
 - 保存或调整计划、生成或收藏搭配、更新位置、勾选行李，都不会自动生成实际穿着记录。
 - 历史不会自动过期，归档衣物仍保留既有记录。
@@ -116,7 +124,7 @@ Choose **Simplified Chinese** or **English** on the welcome screen or in **My sp
 
 ## 安装体验
 
-1. 在 Android 手机上下载 [Yixu-Light-2.0.0-alpha11-debug.apk](apk/Yixu-Light-2.0.0-alpha11-debug.apk?raw=true)。
+1. 在 Android 手机上下载 [Yixu-Light-2.0.0-alpha12-debug.apk](apk/Yixu-Light-2.0.0-alpha12-debug.apk?raw=true)。
 2. 根据系统提示允许本次安装，安装后打开“衣序轻量版”。
 3. 选择“直接开始我的衣橱”即可使用；也可选择“先逛逛示例衣橱”体验独立的演示空间。
 4. 如需密码保护，可在本机建立独立账号。无需部署服务器或注册在线账号。
@@ -202,12 +210,12 @@ docs/                     # 设计说明、截图、录像与验证记录
 
 ## 验证情况
 
-本次 `2.0.0-alpha11` 在 Android 16（API 36）模拟器上完成验证。
+本次 `2.0.0-alpha12` 在 Android 16（API 36）模拟器上完成验证。
 
 | 检查 | 结果 |
 | --- | --- |
-| JVM 单元测试 | 46 项通过 |
-| Android 数据与界面测试 | 40 项通过，覆盖旅行日期、胶囊与衣橱切换、数据升级及备份恢复、穿着记录与收藏 |
+| JVM 单元测试 | 45 项通过 |
+| Android 数据与界面测试 | 41 项通过，覆盖「我的」一级操作、统计展开和收起、中英文切换、旅行日历、数据升级与备份恢复 |
 | Android Lint | 0 个错误，20 个警告 |
 
 自选计划测试会回读本机数据库，核对所选单品、原收藏和穿着记录。此前版本的小屏、大字体和图片导入验收另有记录。[底部导航测试](app/src/androidTest/java/com/wardrobe/atelier/MainNavigationTest.kt) · [自选计划测试](app/src/androidTest/java/com/wardrobe/atelier/CustomPlanTest.kt) · [架构验证记录](docs/架构重构验证记录.md) · [早期界面验证记录](docs/轻量版验证记录.md)

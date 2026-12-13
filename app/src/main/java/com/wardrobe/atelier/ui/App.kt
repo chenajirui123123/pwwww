@@ -100,6 +100,14 @@ fun WardrobeApp(vm: WardrobeViewModel) {
             knownOwner = state.account?.id
         }
     }
+    // Restore older saved destinations to their new home after an app update.
+    LaunchedEffect(route) {
+        if (route in setOf("profile", "statistics", "compare")) {
+            route = ""
+            routeHistory = ""
+            tab = MainTab.Profile
+        }
+    }
     val activity = LocalActivity.current
     SideEffect {
         activity?.window?.let { window ->
@@ -196,7 +204,7 @@ fun WardrobeApp(vm: WardrobeViewModel) {
                                     MainTab.Wardrobe -> FindWardrobeScreen(state.data, vm, navigate)
                                     MainTab.Calendar -> CalendarScreen(state.data, navigate, vm, calendarFocus) { calendarFocus = null }
                                     MainTab.Care -> CareScreen(state.data, navigate, vm)
-                                    MainTab.Profile -> LightProfile(state, vm, navigate)
+                                    MainTab.Profile -> ProfileScreen(state, vm.accountActions, navigate) { BackupPanel(vm, state) }
                                     null -> DetailRouter(
                                         destination.substringAfter('@'),
                                         state,
@@ -276,7 +284,7 @@ private fun BrandBar(onProfile: () -> Unit) {
             Spacer(Modifier.width(9.dp))
             Text(localized("衣序"), fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = (-.6).sp)
             Spacer(Modifier.weight(1f))
-            IconTap("user", "个人中心", onProfile)
+            IconTap("user", "我的", onProfile)
         }
         HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Line)
     }
@@ -890,145 +898,6 @@ fun CareScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewModel
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun StatsScreen(data: Wardrobe, navigate: (String) -> Unit) {
-    var period by rememberSaveable { mutableStateOf("近30天") }
-    var idle by rememberSaveable { mutableStateOf("30天") }
-    val since = if (period == "近30天") LocalDate.now().minusDays(29).toString() else "0000"
-    val wears = data.wears.filter { !it.voided && it.date >= since }
-    val active = data.active
-    val worn = active.count { g -> wears.any { g.id in it.items } }
-    val percentage = if (active.isEmpty()) 0 else worn * 100 / active.size
-    val frequencies =
-        active
-            .map { g -> g to wears.count { g.id in it.items } }
-            .sortedWith(
-                compareByDescending<Pair<Garment, Int>> { it.second }.thenBy { it.first.id }
-            )
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item { PageHeading("衣橱观察") }
-        item { ChipRow(listOf("近30天", "全部时间"), period) { period = it } }
-        item {
-            Row(
-                Modifier.fillMaxWidth()
-                    .clip(Panel)
-                    .background(Ink)
-                    .registrationMarks(Color.White.copy(alpha = .16f))
-                    .padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(108.dp), contentAlignment = Alignment.Center) {
-                    UtilizationRing(percentage / 100f, Modifier.fillMaxSize())
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Numeral("$percentage%", size = 34.sp, color = Color.White)
-                        Micro("RECORDED", Teal)
-                    }
-                }
-                Spacer(Modifier.width(24.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Micro("穿着记录覆盖", Color(0xFFBBC9C5))
-                    Numeral("$worn / ${active.size}", size = 38.sp, color = Color.White)
-                    Text(localized("${period}有穿着记录的衣物"), color = Color(0xFFBBC9C5), fontSize = 11.sp)
-                }
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(
-                        wears.size.toString() to "穿着记录",
-                        data.active.size.toString() to "在用衣物",
-                        data.garments.count { it.archived }.toString() to "归档保留",
-                    )
-                    .forEach { (n, t) ->
-                        Column(
-                            Modifier.weight(1f).background(Color.White, SmallPanel).padding(14.dp)
-                        ) {
-                            Micro(t)
-                            Numeral(n, size = 34.sp)
-                        }
-                    }
-            }
-        }
-        item { SectionTitle("类别分布") }
-        item {
-            Column(
-                Modifier.background(Color.White, Panel).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp),
-            ) {
-                Categories.forEach { c ->
-                    val n = active.count { it.category == c }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(localized(c), fontSize = 12.sp, modifier = Modifier.width(52.dp))
-                        RatioBar(
-                            if (active.isEmpty()) 0f else n.toFloat() / active.size,
-                            Modifier.weight(1f).height(6.dp),
-                        )
-                        Text(localized(n.toString()),
-                            Modifier.width(30.dp).padding(start = 10.dp),
-                            fontFamily = TechnicalFont,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-                Text(localized("类别和记录覆盖仅统计未归档衣物。"), fontSize = 11.sp, color = Muted)
-            }
-        }
-        item { SectionTitle("记录较多的单品") }
-        if (frequencies.none { it.second > 0 })
-            item { Text(localized("主动记录穿着后，这里会展示登记次数。"), color = Muted, fontSize = 13.sp) }
-        items(frequencies.filter { it.second > 0 }.take(5), key = { it.first.id }) { (g, n) ->
-            Row(
-                Modifier.fillMaxWidth()
-                    .background(Color.White, SmallPanel)
-                    .clickable { navigate("detail/${g.id}") }
-                    .padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GarmentArt(g, Modifier.size(54.dp))
-                Spacer(Modifier.width(12.dp))
-                Text(g.displayName, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Numeral("$n", size = 30.sp, color = Pink)
-                Text(localized(" 次"), fontSize = 12.sp, color = Muted)
-            }
-        }
-        item {
-            SectionTitle("重新发现")
-            ChipRow(listOf("30天", "60天", "90天"), idle) { idle = it }
-            Spacer(Modifier.height(8.dp))
-            Text(localized("距离最后记录的天数；没有记录时从录入日计算。没有登记不代表没有穿过。"), fontSize = 11.sp, color = Muted)
-        }
-        val forgotten =
-            active
-                .filter { data.idleDays(it) >= idle.removeSuffix("天").toInt() }
-                .sortedByDescending { data.idleDays(it) }
-        if (forgotten.isEmpty())
-            item { Text(localized("没有超过 $idle 未更新穿着记录的衣物。"), fontSize = 13.sp, color = Muted) }
-        items(forgotten, key = { it.id }) { g ->
-            Row(
-                Modifier.fillMaxWidth()
-                    .background(Color.White, SmallPanel)
-                    .clickable { navigate("detail/${g.id}") }
-                    .padding(12.dp)
-            ) {
-                Text(g.displayName, Modifier.weight(1f), fontSize = 14.sp)
-                Text(localized("${data.idleDays(g)} 天无记录"), color = Pink, fontSize = 12.sp)
-            }
-        }
-        item {
-            Text(localized("统计以有效实际穿着记录为依据，计划不计入次数。撤销记录后会即时重算，历史不会自动过期。"),
-                color = Muted,
-                fontSize = 11.sp,
-                lineHeight = 18.sp,
-            )
         }
     }
 }

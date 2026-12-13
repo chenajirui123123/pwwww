@@ -40,11 +40,8 @@ object LanguagePreferences {
 /** Anchored templates keep dynamic values separate from translated interface copy. */
 internal object EnglishTemplates {
     private val rules = listOf(
-        "衣橱里已有 (\\d+) 件同类别衣物" to "$1 items in this category already owned",
-        "衣橱里已有 (\\d+) 件同色同类别衣物" to "$1 items in this category and color already owned",
         "(\\d+) 件单品" to "$1 pieces",
         "已选 (\\d+) 件" to "$1 selected",
-        "已拥有 (\\d+) 件" to "$1 items owned",
         "(\\d+) 件衣物，记在这里就好。" to "$1 items, remembered here.",
         "继续加照片（(\\d+)/20）" to "Add photos ($1/20)",
         "第 (\\d+) 件" to "Item $1",

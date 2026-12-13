@@ -529,23 +529,6 @@ fun QuickGarmentEditor(
                     )
                 }
             }
-            val similar = WardrobeSearch.similar(state.data.garments, category, color, original.id)
-            if (original.id == 0L && similar.isNotEmpty()) {
-                Column(
-                    Modifier.fillMaxWidth().background(Color.White, Panel).padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(localized("衣橱里已有 ${similar.size} 件${if (color == "其他") "同类别" else "同色同类别"}衣物"),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                    )
-                    Text(
-                        similar.take(3).joinToString(" · ") { "${it.displayName} (${storageLabel(it.location)})" },
-                        color = Muted,
-                        fontSize = 12.sp,
-                    )
-                }
-            }
         }
         Box(Modifier.fillMaxWidth().background(Color.White).padding(16.dp)) {
             ActionButton(
@@ -647,65 +630,4 @@ fun LightGarmentDetail(
         ) {
             vm.archive(g.id, !g.archived, success = "已更新", after = onBack)
         }
-}
-
-@Composable
-fun LightProfile(state: AppState, vm: WardrobeViewModel, navigate: (String) -> Unit) {
-    LazyColumn(
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item { ModuleHeading("资料与设置") }
-        item { LanguageSelector() }
-        item {
-            CollectionMetrics(
-                listOf(
-                    state.data.active.size to "已录入\n衣物",
-                    state.data.outfits.size to "收藏\n搭配",
-                    state.data.active.map { it.location }.distinct().size to "收纳\n位置",
-                )
-            )
-        }
-        item { ProfileRow("outfit", "收藏的搭配") { navigate("saved") } }
-        item { ProfileRow("search", "买前看一眼") { navigate("compare") } }
-        item { ProfileRow("archive", "收纳位置") { navigate("locations") } }
-        item { BackupPanel(vm, state) }
-        item { SectionTitle("可选工具") }
-        item { ProfileRow("stats", "记录与统计") { navigate("statistics") } }
-        item { ProfileRow("user", "账号与设置") { navigate("profile") } }
-    }
-}
-
-@Composable
-fun PurchaseCompare(data: Wardrobe, onBack: () -> Unit, navigate: (String) -> Unit) {
-    var category by rememberSaveable { mutableStateOf("上装") }
-    var color by rememberSaveable { mutableStateOf("其他") }
-    val matches = WardrobeSearch.similar(data.garments, category, color)
-    Column(Modifier.fillMaxSize()) {
-        DetailTop("买前看一眼", onBack)
-        LazyColumn(
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item { ChipRow(Categories, category) { category = it } }
-            item {
-                ChipRow(
-                    listOf("不限颜色") + PaletteNames.filter { it != "其他" },
-                    if (color == "其他") "不限颜色" else color,
-                ) {
-                    color = if (it == "不限颜色") "其他" else it
-                }
-            }
-            item { SectionTitle("已拥有 ${matches.size} 件") }
-            if (matches.isEmpty()) item { EmptyPanel("没有同类记录", "可能还没录入，也可能这次确实需要一件新的。") }
-            items(matches.chunked(2)) { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { g ->
-                        LocationGarmentCard(g, Modifier.weight(1f)) { navigate("detail/${g.id}") }
-                    }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
 }

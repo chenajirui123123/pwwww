@@ -90,10 +90,9 @@ class AccountMvcJourneyTest {
         ui.waitForIdle()
     }
 
-    private fun openAccountSettings() {
+    private fun openProfile() {
         clickText("我的")
-        clickText("账号与设置")
-        waitForText("个人中心")
+        waitForTag("profile.list")
     }
 
     private fun logout() {
@@ -159,7 +158,7 @@ class AccountMvcJourneyTest {
             store.saveGarment(Garment(name = garmentName))
         }
 
-        openAccountSettings()
+        openProfile()
         scrollTo(hasContentDescription("修改昵称"))
         ui.onNodeWithContentDescription("修改昵称").performClick()
         waitForTag("profile.rename.input")
@@ -176,7 +175,7 @@ class AccountMvcJourneyTest {
         clickTag("profile.password.save")
         ui.waitUntil(15000) { ui.onAllNodesWithTag("profile.password.old").fetchSemanticsNodes().isEmpty() }
         ui.activityRule.scenario.recreate()
-        waitForText("个人中心")
+        waitForTag("profile.list")
         logout()
         assertNull(LocalStore(context).use { it.account() })
 
@@ -194,7 +193,7 @@ class AccountMvcJourneyTest {
             assertEquals(aliceGarmentId, store.snapshot().garments.single().id)
         }
 
-        openAccountSettings()
+        openProfile()
         logout()
         openLogin(bob, firstPassword)
         register(bob, "另一位同学", firstPassword)
@@ -205,7 +204,7 @@ class AccountMvcJourneyTest {
         }
         ui.onAllNodesWithText(garmentName).assertCountEquals(0)
 
-        openAccountSettings()
+        openProfile()
         logout()
         openLogin(alice, secondPassword)
         clickTag("account.submit")
