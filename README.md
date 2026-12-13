@@ -1,12 +1,19 @@
 # 衣序轻量版 · YIXU Light
 
-**买新衣时记一下，需要时找得到、搭得起来。**
-
 衣序是一款使用 **Kotlin + Jetpack Compose** 开发的本机离线 Android 衣橱应用。围绕快速录入、按位置找衣、可控随机搭配和旅行装箱设计，不要求每天登记穿着或洗衣服。
 
 架构分支版本 `2.0.0-alpha7` · 本机离线 · 支持男装、女装与中性款式
 
-[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha7-debug.apk?raw=true) · [查看操作录像](docs/screenshots-light/final/motion-light.mp4) · [验证记录](docs/架构重构验证记录.md)
+[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha7-debug.apk?raw=true) · [更新说明](CHANGELOG.md) · [操作录像](docs/screenshots-light/final/motion-light.mp4)
+
+## 安排一套穿搭
+
+从 **我的 → 穿搭日历 → 安排计划** 进入，选好日期后可以用两种方式搭配。
+
+- **自选衣物**　在衣橱里搜索或按类别筛选，点选要穿的单品后保存。名称可以留空，日历里会显示「自选搭配」。
+- **已有搭配**　选中一套收藏即可安排。比如想把「周末漫游」的鞋子换掉，选中它后切到「自选衣物」，取消原来的鞋，再选新鞋。保存只更新当天这条计划。
+
+可以从日历里的编辑按钮再次调整单品。要把一套新组合加入收藏供以后复用，入口是 **我的 → 收藏的搭配 → 自己组合一套**。
 
 ## 中文 / English
 
@@ -27,18 +34,18 @@ Choose **Simplified Chinese** or **English** on the welcome screen or in **My sp
 
 ## 界面预览
 
-以下为应用在 Android 16 模拟器中的实际运行截图，使用内置示例衣橱数据。
+以下是 Android 16 模拟器中的示例衣橱。
 
 <table>
   <tr>
     <th>我的衣橱</th>
-    <th>锁定单品，换出新搭配</th>
+    <th>穿搭计划 · 自选衣物</th>
     <th>轻装出门</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshots-light/final/14-delivery-home.png" width="240" alt="衣橱首页：衣物搜索、位置浏览和衣物卡片"></td>
-    <td><img src="docs/screenshots-light/final/04-locked-outfit.png" width="240" alt="搭配灵感：锁定喜欢的单品后替换其他衣物"></td>
-    <td><img src="docs/screenshots-light/final/06-travel.png" width="240" alt="轻装出门：选择旅行搭配套数和携带件数"></td>
+    <td><img src="docs/screenshots-language/language-qa/02-english-wardrobe.png" width="240" alt="衣橱首页：衣物搜索、位置浏览和衣物卡片"></td>
+    <td><img src="docs/screenshots-light/final/custom-plan.png" width="240" alt="自选衣物页面中，四件单品已勾选，可以继续更换"></td>
+    <td><img src="docs/screenshots-language/language-qa/05-english-travel.png" width="240" alt="轻装出门：选择旅行搭配套数和携带件数"></td>
   </tr>
 </table>
 
@@ -93,7 +100,6 @@ Choose **Simplified Chinese** or **English** on the welcome screen or in **My sp
 
 日历、穿着记录、洗护记录和统计保留在“我的 → 可选工具”，不影响默认推荐，也不要求每日维护。
 
-- 安排穿搭计划时可以自选衣物，或从已有搭配开始，切换到「自选衣物」增减单品。修改只保存到这条计划。[查看自选衣物界面](docs/screenshots-light/final/custom-plan.png)
 - 保存或调整计划、生成或收藏搭配、更新位置、勾选行李，都不会自动生成实际穿着记录。
 - 历史不会自动过期，归档衣物仍保留既有记录。
 - 统计描述用户主动登记的数据，“没有记录”不等于“没有穿过”。
@@ -129,7 +135,7 @@ Choose **Simplified Chinese** or **English** on the welcome screen or in **My sp
 ### 打开工程
 
 ```bash
-git clone https://github.com/chenajirui123123/pwwww.git
+git clone --branch architecture/layered-mvvm https://github.com/chenajirui123123/pwwww.git
 cd pwwww
 ```
 
@@ -186,18 +192,15 @@ docs/                     # 设计说明、截图、录像与验证记录
 
 ## 验证情况
 
-架构分支的回归结果见[架构重构验证记录](docs/架构重构验证记录.md)。基础功能验证记录为 **2026-11-04**；2026-11-17 的中英文版本新增验证见上方记录。基础版结果：
+本次 `2.0.0-alpha7` 在 Android 16（API 36）模拟器上完成验证。
 
 | 检查 | 结果 |
 | --- | --- |
-| JVM 规则测试 | 20 项通过 |
-| Android 数据与界面测试 | 21 项通过 |
-| Android Lint | 0 errors，14 warnings |
-| 小屏与大字体 | 360 dp 宽、1.3 倍字体下核心旅程通过 |
-| 系统多选照片 | 实际系统选择器双图导入并保存通过 |
-| 交付 APK | 安装版与交付文件 SHA-256 一致 |
+| JVM 单元测试 | 46 项通过 |
+| Android 数据与界面测试 | 31 项通过，覆盖手选单品建计划、从收藏修改、草稿重建和再次编辑 |
+| Android Lint | 0 个错误，20 个警告 |
 
-详细覆盖范围及证据见 [轻量版验证记录](docs/轻量版验证记录.md) 和 [交付核对数据](docs/verification/light/delivery-check.json)。这些结果来自 Android 16 模拟器，尚未完成实体手机、低于 API 36 系统或大规模真实照片库的长期验收。
+自选计划测试会回读本机数据库，核对所选单品、原收藏和穿着记录。此前版本的小屏、大字体和图片导入验收另有记录。[自选计划测试](app/src/androidTest/java/com/wardrobe/atelier/CustomPlanTest.kt) · [架构验证记录](docs/架构重构验证记录.md) · [早期界面验证记录](docs/轻量版验证记录.md)
 
 运行隔离验证时，请指定自己的测试设备序列号：
 
@@ -211,4 +214,4 @@ ANDROID_SERIAL=emulator-5556 ./scripts/verify-light-macos.sh
 
 本仓库当前交付衣序轻量版，来自原版 `5d34771` 的独立开发分支；当前架构版本在 `architecture/layered-mvvm` 分支维护。
 
-`apk/` 中的 1.0 / 1.1 安装包，以及 `docs/测试记录.md` 和旧截图目录是保留的历史资料。体验当前版本请使用 **Yixu-Light-2.0.0-alpha7-debug.apk**，本次验证见[架构重构验证记录](docs/架构重构验证记录.md)。
+`apk/` 中的 1.0 / 1.1 安装包，以及 `docs/测试记录.md` 和旧截图目录是保留的历史资料。近期功能、升级注意事项和各版本验证结果见[更新说明](CHANGELOG.md)。
