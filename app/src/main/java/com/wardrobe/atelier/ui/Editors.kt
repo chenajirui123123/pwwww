@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
@@ -167,6 +169,7 @@ private fun EditorFrame(
     onBack: () -> Unit,
     onSave: () -> Unit,
     saveLabel: String = "保存",
+    canSave: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
@@ -192,7 +195,7 @@ private fun EditorFrame(
                     onSave()
                 },
                 Modifier.fillMaxWidth(),
-                enabled = !busy,
+                enabled = !busy && canSave,
                 icon = "check",
             )
         }
@@ -390,7 +393,7 @@ private fun GarmentPicker(
         }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row {
-            Label("选择衣物", "${selected.size} SELECTED")
+            Label("选择衣物", localized("已选 ${selected.size} 件"))
             Spacer(Modifier.weight(1f))
             if (selected.isNotEmpty())
                 TextButton(
@@ -402,7 +405,10 @@ private fun GarmentPicker(
         }
         Field("搜索衣物", search, { search = it })
         ChipRow(listOf("全部") + Categories, category) { category = it }
-        if (source.isEmpty()) Text(localized("暂无可选衣物，请先在衣橱录入。"), color = Muted, fontSize = 13.sp)
+        if (source.isEmpty()) {
+            val hint = if (search.isNotBlank() || category != "全部") "没有匹配的衣物" else "暂无可选衣物，请先在衣橱录入。"
+            Text(localized(hint), color = Muted, fontSize = 13.sp)
+        }
         source.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { g ->
@@ -416,8 +422,8 @@ private fun GarmentPicker(
                                 if (checked) Teal else Line,
                                 SmallPanel,
                             )
-                            .clickable {
-                                onSelect(if (checked) selected - g.id else selected + g.id)
+                            .toggleable(checked, role = Role.Checkbox) { add ->
+                                onSelect(if (add) selected + g.id else selected - g.id)
                             }
                     ) {
                         Box {
@@ -491,61 +497,89 @@ private fun OutfitEditor(
 @Composable
 private fun PlanEditor(original: Plan, state: AppState, vm: WardrobeViewModel, onBack: () -> Unit) {
     var date by rememberSaveable(original.id) { mutableStateOf(original.date) }
-    var outfit by rememberSaveable(original.id) { mutableLongStateOf(original.outfitId) }
-    var touched by rememberSaveable(original.id) { mutableStateOf(false) }
     var notes by rememberSaveable(original.id) { mutableStateOf(original.notes) }
-    val selected = state.data.outfits.find { it.id == outfit }
-    val current =
-        original.copy(
-            date = date,
-            notes = notes,
-            title =
-                if (touched || original.id == 0L) selected?.name ?: original.title
-                else original.title,
-            items =
-                if (touched || original.id == 0L) selected?.items ?: original.items
-                else original.items,
-            systemTitle = if (touched || original.id == 0L) selected?.systemName == true else original.systemTitle,
-            outfitId = outfit,
-        )
+    val outfits = state.data.outfits
+    var manual by rememberSaveable(original.id) {
+        mutableStateOf(outfits.none { it.id == original.outfitId })
+    }
+    // Reuse the plan's snapshot until the user actively picks a saved outfit.
+    var pickedId by rememberSaveable(original.id) { mutableStateOf<Long?>(null) }
+    val picked = outfits.find { it.id == pickedId }
+    val base = if (picked == null) original else original.copy(
+        title = picked.name, systemTitle = picked.systemName, items = picked.items, outfitId = picked.id,
+    )
+    var customItems by rememberSaveable(original.id) { mutableStateOf<String?>(null) }
+    var customName by rememberSaveable(original.id) { mutableStateOf<String?>(null) }
+    val items = customItems?.let(::selectedIds) ?: base.items
+    val name = customName ?: base.title
+    val useDefault = name.isBlank() && items.isNotEmpty()
+    val custom = base.copy(
+        items = items,
+        title = if (useDefault) "自选搭配" else name.trim(),
+        systemTitle = useDefault || (customName == null && base.systemTitle),
+        outfitId = 0,
+    )
+    val current = (if (manual) custom else base).copy(date = date, notes = notes)
     EditorFrame(
         if (original.id == 0L) "安排穿搭计划" else "调整穿搭计划",
-        current != original,
+        current != original || (!manual && (customItems != null || customName != null)),
         state.busy,
         onBack,
         { vm.savePlan(current, success = "计划已保存", after = onBack) },
+        canSave = current.items.isNotEmpty() && (manual || outfits.any { it.id == base.outfitId }),
     ) {
         DateField("计划日期", date, { date = it })
-        Label("选择搭配")
-        if (state.data.outfits.isEmpty()) Text(localized("请先到搭配实验室保存一套搭配。"), color = Pink, fontSize = 13.sp)
-        state.data.outfits.forEach { o ->
+        ChipRow(listOf("自选衣物", "已有搭配"), if (manual) "自选衣物" else "已有搭配") {
+            manual = it == "自选衣物"
+        }
+        if (manual) {
+            Field("搭配名称（选填）", customName ?: base.displayTitle, { customName = it.take(40) })
+            GarmentPicker(state.data, items, { customItems = it.joinToString(",") })
+        } else if (outfits.isEmpty()) {
+            Text(localized("还没有保存的搭配，可切换到自选衣物。"), color = Muted)
+        } else outfits.forEach { o ->
             Row(
                 Modifier.fillMaxWidth()
                     .clip(SmallPanel)
                     .border(
-                        if (outfit == o.id) 2.dp else 1.dp,
-                        if (outfit == o.id) Teal else Line,
+                        if (base.outfitId == o.id) 2.dp else 1.dp,
+                        if (base.outfitId == o.id) Teal else Line,
                         SmallPanel,
                     )
                     .background(Color.White)
                     .clickable {
-                        outfit = o.id
-                        touched = true
+                        if (base.outfitId != o.id) {
+                            customItems = null
+                            customName = null
+                        }
+                        pickedId = o.id
                     }
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutfitMontage(state.data.pieces(o.items), Modifier.size(90.dp, 64.dp))
+                PlanOutfitThumbnail(state.data.pieces(o.items))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(o.displayName, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(localized("${o.items.size} 件 · ${o.occasion}"), color = Muted, fontSize = 12.sp)
                 }
-                if (outfit == o.id) Glyph("check", color = Teal)
+                if (base.outfitId == o.id) Glyph("check", color = Teal)
             }
         }
         Field("计划备注", notes, { notes = it.take(500) }, single = false)
-        Text(localized("计划是对未来的安排。只有确认实际穿着后，才会生成记录并计入统计。"), color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun PlanOutfitThumbnail(pieces: List<Garment>) {
+    // A list thumbnail only needs the garments. The full board's labels obscure them at this size.
+    Column(Modifier.size(68.dp).clip(SmallPanel).background(Paper), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        pieces.take(4).chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                row.forEach { garment -> GarmentArt(garment, Modifier.weight(1f).fillMaxHeight()) }
+                if (row.size == 1 && pieces.size > 1) Spacer(Modifier.weight(1f))
+            }
+        }
     }
 }
 

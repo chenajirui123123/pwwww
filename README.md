@@ -4,9 +4,9 @@
 
 衣序是一款使用 **Kotlin + Jetpack Compose** 开发的本机离线 Android 衣橱应用。围绕快速录入、按位置找衣、可控随机搭配和旅行装箱设计，不要求每天登记穿着或洗衣服。
 
-架构分支版本 `2.0.0-alpha6` · 本机离线 · 支持男装、女装与中性款式
+架构分支版本 `2.0.0-alpha7` · 本机离线 · 支持男装、女装与中性款式
 
-[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha6-debug.apk?raw=true) · [查看操作录像](docs/screenshots-light/final/motion-light.mp4) · [验证记录](docs/架构重构验证记录.md)
+[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha7-debug.apk?raw=true) · [查看操作录像](docs/screenshots-light/final/motion-light.mp4) · [验证记录](docs/架构重构验证记录.md)
 
 ## 中文 / English
 
@@ -93,13 +93,14 @@ Choose **Simplified Chinese** or **English** on the welcome screen or in **My sp
 
 日历、穿着记录、洗护记录和统计保留在“我的 → 可选工具”，不影响默认推荐，也不要求每日维护。
 
+- 安排穿搭计划时可以自选衣物，或从已有搭配开始，切换到「自选衣物」增减单品。修改只保存到这条计划。[查看自选衣物界面](docs/screenshots-light/final/custom-plan.png)
 - 保存或调整计划、生成或收藏搭配、更新位置、勾选行李，都不会自动生成实际穿着记录。
 - 历史不会自动过期，归档衣物仍保留既有记录。
 - 统计描述用户主动登记的数据，“没有记录”不等于“没有穿过”。
 
 ## 安装体验
 
-1. 在 Android 手机上下载 [Yixu-Light-2.0.0-alpha6-debug.apk](apk/Yixu-Light-2.0.0-alpha6-debug.apk?raw=true)。
+1. 在 Android 手机上下载 [Yixu-Light-2.0.0-alpha7-debug.apk](apk/Yixu-Light-2.0.0-alpha7-debug.apk?raw=true)。
 2. 根据系统提示允许本次安装，安装后打开“衣序轻量版”。
 3. 选择“直接开始我的衣橱”即可使用；也可选择“先逛逛示例衣橱”体验独立的演示空间。
 4. 如需密码保护，可在本机建立独立账号。无需部署服务器或注册在线账号。
@@ -210,4 +211,4 @@ ANDROID_SERIAL=emulator-5556 ./scripts/verify-light-macos.sh
 
 本仓库当前交付衣序轻量版，来自原版 `5d34771` 的独立开发分支；当前架构版本在 `architecture/layered-mvvm` 分支维护。
 
-`apk/` 中的 1.0 / 1.1 安装包，以及 `docs/测试记录.md` 和旧截图目录是保留的历史资料。体验当前版本请使用 **Yixu-Light-2.0.0-alpha6-debug.apk**，本次验证见[架构重构验证记录](docs/架构重构验证记录.md)。
+`apk/` 中的 1.0 / 1.1 安装包，以及 `docs/测试记录.md` 和旧截图目录是保留的历史资料。体验当前版本请使用 **Yixu-Light-2.0.0-alpha7-debug.apk**，本次验证见[架构重构验证记录](docs/架构重构验证记录.md)。

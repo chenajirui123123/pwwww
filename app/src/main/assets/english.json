@@ -641,5 +641,11 @@
   "品牌": "Brand",
   "价格": "Price",
   "收起单品": "Hide pieces",
-  "调整单品": "Adjust pieces"
+  "调整单品": "Adjust pieces",
+  "自选衣物": "Choose pieces",
+  "已有搭配": "Saved outfits",
+  "自选搭配": "Custom outfit",
+  "搭配名称（选填）": "Outfit name (optional)",
+  "还没有保存的搭配，可切换到自选衣物。": "No saved outfits yet. Choose pieces to build one.",
+  "没有匹配的衣物": "No matching items"
 }
