@@ -61,6 +61,12 @@ class WardrobeViewModel(
     fun moveGarments(ids: List<Long>, location: String, success: String? = null, after: () -> Unit = {}) {
         perform(success, { _: Unit -> after() }) { moveGarments(ids, location) }
     }
+    fun saveTrip(trip: Trip, newCapsule: Capsule?, after: () -> Unit) {
+        perform("行程已保存", { _: Long -> after() }) { saveTrip(trip, newCapsule) }
+    }
+    fun deleteTrip(id: Long, after: () -> Unit) {
+        perform("行程已移除", { _: Unit -> after() }) { deleteTrip(id) }
+    }
     fun saveCapsule(c: Capsule, success: String? = null, after: () -> Unit = {}) {
         perform(success, { _: Long -> after() }) { saveCapsule(c) }
     }

@@ -104,6 +104,7 @@ data class Wardrobe(
     val careLogs: List<CareLog> = emptyList(),
     val locations: List<String> = emptyList(),
     val capsules: List<Capsule> = emptyList(),
+    val trips: List<Trip> = emptyList(),
 ) {
     val active
         get() = garments.filterNot { it.archived }

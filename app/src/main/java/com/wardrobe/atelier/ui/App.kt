@@ -16,6 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.testTag
@@ -48,7 +50,17 @@ fun WardrobeApp(vm: WardrobeViewModel) {
     var routeInstance by rememberSaveable { mutableLongStateOf(0L) }
     var nextInstance by rememberSaveable { mutableLongStateOf(0L) }
     val screenStates = rememberSaveableStateHolder()
+    var calendarFocus by rememberSaveable { mutableStateOf<String?>(null) }
     val navigate: (String) -> Unit = open@{ next ->
+        if (next.startsWith("day/")) {
+            (routeHistory.split('|') + "$routeInstance@$route").filter { it.isNotBlank() && !it.endsWith("@inspire") }
+                .forEach { screenStates.removeState("${state.account?.id}/$it") }
+            route = ""
+            routeHistory = ""
+            tab = MainTab.Calendar
+            calendarFocus = next.substringAfter('/')
+            return@open
+        }
         if (next == "inspire" && route == next) return@open
         if (route.isNotEmpty())
             routeHistory =
@@ -84,6 +96,7 @@ fun WardrobeApp(vm: WardrobeViewModel) {
             route = ""
             routeHistory = ""
             tab = MainTab.Wardrobe
+            calendarFocus = null
             knownOwner = state.account?.id
         }
     }
@@ -181,7 +194,7 @@ fun WardrobeApp(vm: WardrobeViewModel) {
                             ) {
                                 when (mainTab(destination)) {
                                     MainTab.Wardrobe -> FindWardrobeScreen(state.data, vm, navigate)
-                                    MainTab.Calendar -> CalendarScreen(state.data, navigate, vm)
+                                    MainTab.Calendar -> CalendarScreen(state.data, navigate, vm, calendarFocus) { calendarFocus = null }
                                     MainTab.Care -> CareScreen(state.data, navigate, vm)
                                     MainTab.Profile -> LightProfile(state, vm, navigate)
                                     null -> DetailRouter(
@@ -551,9 +564,19 @@ fun OutfitsScreen(data: Wardrobe, navigate: (String) -> Unit) {
 }
 
 @Composable
-fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewModel) {
+fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewModel,
+    focusDate: String? = null, onFocused: () -> Unit = {}) {
     var monthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
     var date by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(focusDate) {
+        if (focusDate != null) {
+            date = focusDate
+            monthText = YearMonth.from(LocalDate.parse(focusDate)).toString()
+            listState.scrollToItem(0)
+            onFocused()
+        }
+    }
     val month = YearMonth.parse(monthText)
     val selected = LocalDate.parse(date)
     var deleteId by remember { mutableStateOf<Long?>(null) }
@@ -561,6 +584,7 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
     val wears = data.wears.filter { it.date == date && !it.voided }
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -606,15 +630,19 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
                             val day = cell - offset + 1
                             val valid = day in 1..month.lengthOfMonth()
                             val d = if (valid) month.atDay(day).toString() else ""
+                            val traveling = valid && data.trips.any { it.includes(d) }
                             Box(
                                 Modifier.weight(1f)
                                     .height(47.dp)
                                     .padding(2.dp)
                                     .clip(SmallPanel)
                                     .background(if (d == date) Ink else Color.Transparent)
+                                    .then(if (traveling) Modifier.semantics { stateDescription = localized("旅行中") } else Modifier)
                                     .then(if (valid) Modifier.clickable { date = d } else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
+                                if (traveling) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.8f)
+                                    .height(3.dp).background(if (d == date) Color.White else TravelBlue))
                                 if (valid)
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(localized(day.toString()),
@@ -664,11 +692,25 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
                         Spacer(Modifier.width(5.dp))
                         Text(localized("实际穿着"), fontSize = 11.sp, color = Muted)
                     }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { navigate("trips/0/$date") }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Box(Modifier.width(12.dp).height(3.dp).background(TravelBlue))
+                        Spacer(Modifier.width(6.dp))
+                        Text(localized("旅行日程"), color = TravelBlue)
+                    }
                 }
             }
         }
         item {
             SectionTitle("${selected.monthValue} 月 ${selected.dayOfMonth} 日", "${plans.size} PLANS")
+        }
+        items(data.trips.filter { it.includes(date) }, key = { "trip/${it.id}" }) { trip ->
+            val c = data.capsules.find { it.id == trip.capsuleId } ?: return@items
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ProfileRow("suitcase", trip.name.ifBlank { c.displayName }, "${trip.start} — ${trip.end}",
+                    Modifier.weight(1f), translate = false) { navigate("capsule/${c.id}/$date") }
+                IconTap("edit", "调整行程", { navigate("trip/${trip.id}/$date") })
+            }
         }
         if (plans.isEmpty())
             item {
@@ -678,7 +720,7 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
-        items(plans, key = { it.id }) { p ->
+        items(plans, key = { "plan/${it.id}" }) { p ->
             val existing = data.wears.find { it.planId == p.id }
             val garments = data.pieces(p.items)
             Column(
@@ -716,7 +758,7 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
         item { SectionTitle("实际穿着", "${wears.size} RECORDS", "手动记录") { navigate("wear/0/$date") } }
         if (wears.isEmpty())
             item { Text(localized("保存计划不会增加穿着次数，确认已穿后才计入统计。"), fontSize = 12.sp, color = Muted) }
-        items(wears, key = { it.id }) { w ->
+        items(wears, key = { "wear/${it.id}" }) { w ->
             WearRow(w, data, { navigate("detail/${it.id}") }) { navigate("wear/${w.id}/$date") }
         }
     }

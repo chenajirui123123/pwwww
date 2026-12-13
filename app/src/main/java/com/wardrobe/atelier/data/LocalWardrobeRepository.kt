@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.wardrobe.atelier.domain.*
 
-/** SQLite adapter. Existing schema, transactions, backup format and files remain unchanged. */
+/** SQLite adapter for local accounts, wardrobe data and scheduled trips. */
 class LocalWardrobeRepository(context: Context) : WardrobeRepository {
     private val store = LocalStore(context.applicationContext)
     override fun account(): Account? = store.account()
@@ -20,6 +20,8 @@ class LocalWardrobeRepository(context: Context) : WardrobeRepository {
     override fun rename(nickname: String): Unit = store.rename(nickname)
     override fun changePassword(old: String, new: String): Unit = store.changePassword(old, new)
     override fun snapshot(): Wardrobe = store.snapshot()
+    override fun saveTrip(trip: Trip, newCapsule: Capsule?): Long = store.saveTrip(trip, newCapsule)
+    override fun deleteTrip(id: Long) = store.deleteTrip(id)
     override fun saveCapsule(c: Capsule): Long = store.saveCapsule(c)
     override fun setCapsulePacked(id: Long, garmentId: Long, checked: Boolean): Unit = store.setCapsulePacked(id, garmentId, checked)
     override fun resetCapsulePacked(id: Long): Unit = store.resetCapsulePacked(id)

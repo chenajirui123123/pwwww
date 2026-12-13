@@ -23,7 +23,7 @@ import org.json.JSONArray
 
 /** All business reads and writes are scoped to the authenticated local account. */
 class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
-    SQLiteOpenHelper(context, dbName, null, 4) {
+    SQLiteOpenHelper(context, dbName, null, 5) {
     private val prefs = context.getSharedPreferences("session_$dbName", Context.MODE_PRIVATE)
     private var signedIn: Long = prefs.getLong("owner", 0)
 
@@ -54,6 +54,13 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
         }
         createCapsules(db)
         addTextOriginColumns(db)
+        addTrips(db)
+    }
+
+    private fun addTrips(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE capsules ADD COLUMN extraItems TEXT NOT NULL DEFAULT '[]'")
+        db.execSQL("CREATE TABLE trips(id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL, capsuleId INTEGER NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, name TEXT NOT NULL DEFAULT '')")
+        db.execSQL("CREATE INDEX idx_trips_owner_dates ON trips(owner, start, end)")
     }
 
     private fun createCapsules(db: SQLiteDatabase) {
@@ -74,6 +81,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                 while (cursor.moveToNext()) identifyLegacyDefaults(db, cursor.getLong(0), cursor.getString(1) == "wardrobe_demo")
             }
         }
+        if (oldVersion < 5) addTrips(db)
     }
 
     private fun addTextOriginColumns(db: SQLiteDatabase) {
@@ -364,18 +372,17 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                 )
             },
             owned("locations", "id ASC") { it.s("name") },
-            owned("capsules", "id DESC") {
-                Capsule(
-                    it.l("id"),
-                    it.s("name"),
-                    it.s("season"),
-                    looks(it.s("looks")),
-                    ids(it.s("packed")),
-                    it.s("notes"),
-                    it.l("systemName") == 1L,
-                )
+            owned("capsules", "id DESC", ::capsule),
+            owned("trips", "start ASC, id ASC") {
+                Trip(it.l("id"), it.l("capsuleId"), it.s("start"), it.s("end"), it.s("name"))
             },
         )
+
+    private fun capsule(c: Cursor) = Capsule(
+        id = c.l("id"), name = c.s("name"), season = c.s("season"), looks = looks(c.s("looks")),
+        packed = ids(c.s("packed")), notes = c.s("notes"), systemName = c.l("systemName") == 1L,
+        extraItems = ids(c.s("extraItems")),
+    )
 
     private fun looks(text: String): List<List<Long>> =
         JSONArray(text).let { a -> (0 until a.length()).map { ids(a.getJSONArray(it).toString()) } }
@@ -387,10 +394,11 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
         require(c.name.trim().length in 1..40 && c.notes.length <= 500) { "请填写行李胶囊名称，备注最多 500 字" }
         require(c.season in listOf("不限", "春秋", "夏季", "冬季")) { "季节无效" }
         require(
-            c.looks.size in 1..7 && c.looks.all { it.size in 1..8 && it.distinct().size == it.size }
+            c.looks.size <= 7 && c.looks.all { it.size in 1..8 && it.distinct().size == it.size }
         ) {
-            "每份行李胶囊可保存 1–7 套搭配"
+            "每份胶囊最多保存 7 套组合，每套最多 8 件衣物"
         }
+        require(c.items.isNotEmpty() && c.extraItems.distinct().size == c.extraItems.size) { "请选择行李衣物" }
         require(c.packed.distinct().size == c.packed.size && c.packed.all { it in c.items }) {
             "清单勾选关联无效"
         }
@@ -407,6 +415,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                 "systemName" to (if (c.systemName) 1 else 0),
                 "season" to c.season,
                 "looks" to looksJson(c.looks),
+                "extraItems" to json(c.extraItems),
                 "packed" to json(c.packed),
                 "notes" to c.notes,
             ),
@@ -415,19 +424,7 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
 
     fun setCapsulePacked(id: Long, garmentId: Long, checked: Boolean) {
         requireOwned("capsules", id)
-        val c =
-            owned("capsules") {
-                    Capsule(
-                        it.l("id"),
-                        it.s("name"),
-                        it.s("season"),
-                        looks(it.s("looks")),
-                        ids(it.s("packed")),
-                        it.s("notes"),
-                        it.l("systemName") == 1L,
-                    )
-                }
-                .first { it.id == id }
+        val c = query("capsules", "id=? AND owner=?", arrayOf(id.toString(), owner().toString()), map = ::capsule).single()
         require(garmentId in c.items) { "这件衣物不在当前行李清单中" }
         save(
             "capsules",
@@ -444,13 +441,30 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
         save("capsules", id, values("packed" to "[]"))
     }
 
-    fun deleteCapsule(id: Long) {
+    fun saveTrip(trip: Trip, newCapsule: Capsule? = null): Long = writableDatabase.transaction {
+        trip.validate()
+        val capsuleId = if (newCapsule == null) trip.capsuleId else {
+            require(newCapsule.id == 0L && trip.capsuleId == 0L)
+            saveCapsule(newCapsule)
+        }
+        requireOwned("capsules", capsuleId)
+        save("trips", trip.id, values("capsuleId" to capsuleId, "start" to trip.start, "end" to trip.end, "name" to trip.name.trim()))
+    }
+
+    fun deleteTrip(id: Long) {
+        requireOwned("trips", id)
+        writableDatabase.delete("trips", "id=? AND owner=?", arrayOf(id.toString(), owner().toString()))
+    }
+
+    fun deleteCapsule(id: Long): Unit = writableDatabase.transaction {
         requireOwned("capsules", id)
+        writableDatabase.delete("trips", "capsuleId=? AND owner=?", arrayOf(id.toString(), owner().toString()))
         writableDatabase.delete(
             "capsules",
             "id=? AND owner=?",
             arrayOf(id.toString(), owner().toString()),
         )
+        Unit
     }
 
     private fun requireOwned(table: String, id: Long) {
@@ -1007,11 +1021,11 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
         val root =
             org.json
                 .JSONObject()
-                .put("schema", 3)
+                .put("schema", 4)
                 .put("app", "YIXU")
                 .put("created", LocalDateTime.now().toString())
         val tables =
-            listOf("garments", "outfits", "plans", "wears", "care_logs", "locations", "capsules")
+            listOf("garments", "outfits", "plans", "wears", "care_logs", "locations", "capsules", "trips")
         tables.forEach { table ->
             val a = JSONArray()
             owned(table) { c ->
@@ -1069,13 +1083,13 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
         val root =
             runCatching { org.json.JSONObject(String(bytes, Charsets.UTF_8)) }
                 .getOrElse { error("备份内容无法识别") }
-        require(root.optInt("schema") in 1..3 && root.optString("app") == "YIXU") { "不支持的备份格式" }
+        require(root.optInt("schema") in 1..4 && root.optString("app") == "YIXU") { "不支持的备份格式" }
         val tables =
-            listOf("garments", "outfits", "plans", "wears", "care_logs", "locations", "capsules")
+            listOf("garments", "outfits", "plans", "wears", "care_logs", "locations", "capsules", "trips")
         val rows =
             tables.associateWith { t ->
                 val a =
-                    if (t == "capsules" && root.optInt("schema") == 1) JSONArray()
+                    if ((t == "capsules" && root.optInt("schema") == 1) || (t == "trips" && root.optInt("schema") < 4)) JSONArray()
                     else root.getJSONArray(t)
                 require(a.length() <= 20000) { "备份记录数量过多" }
                 (0 until a.length()).map { a.getJSONObject(it) }
@@ -1128,9 +1142,16 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                     looks = looks(o.getString("looks")),
                     packed = ids(o.getString("packed")),
                     notes = o.getString("notes"),
+                    extraItems = ids(o.optString("extraItems", "[]")),
                 )
             validateCapsule(capsule)
             require(capsule.items.all { it in ids }) { "行李胶囊的衣物关联无效" }
+        }
+        val capsuleIds = rows.getValue("capsules").map { it.getLong("id") }.toSet()
+        rows.getValue("trips").forEach { o ->
+            val trip = Trip(capsuleId = o.getLong("capsuleId"), start = o.getString("start"), end = o.getString("end"), name = o.getString("name"))
+            trip.validate()
+            require(trip.capsuleId in capsuleIds) { "行程关联的胶囊不存在" }
         }
         rows.getValue("care_logs").forEach { o ->
             require(o.getLong("garmentId") in ids) { "洗护记录关联无效" }
@@ -1232,8 +1253,9 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                 )
             }
             rows.getValue("locations").forEach { o -> insert("locations", o) }
+            val capsuleMap = mutableMapOf<Long, Long>()
             rows.getValue("capsules").forEach { o ->
-                insert(
+                capsuleMap[o.getLong("id")] = insert(
                     "capsules",
                     o,
                     mapOf(
@@ -1243,9 +1265,13 @@ class LocalStore(private val context: Context, dbName: String = "wardrobe.db") :
                                     look.map { garmentMap.getValue(it) }
                                 }
                             ),
+                        "extraItems" to json(ids(o.optString("extraItems", "[]")).map { garmentMap.getValue(it) }),
                         "packed" to json(ids(o.getString("packed")).map { garmentMap.getValue(it) }),
                     ),
                 )
+            }
+            rows.getValue("trips").forEach { o ->
+                insert("trips", o, mapOf("capsuleId" to capsuleMap.getValue(o.getLong("capsuleId"))))
             }
             if (root.optInt("schema") < 3)
                 identifyLegacyDefaults(writableDatabase, owner(), account()?.username == "wardrobe_demo")

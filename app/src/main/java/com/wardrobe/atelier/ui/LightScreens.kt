@@ -669,7 +669,6 @@ fun LightProfile(state: AppState, vm: WardrobeViewModel, navigate: (String) -> U
         item { ProfileRow("outfit", "收藏的搭配") { navigate("saved") } }
         item { ProfileRow("search", "买前看一眼") { navigate("compare") } }
         item { ProfileRow("archive", "收纳位置") { navigate("locations") } }
-        item { ProfileRow("suitcase", "轻装出门") { navigate("capsules") } }
         item { BackupPanel(vm, state) }
         item { SectionTitle("可选工具") }
         item { ProfileRow("stats", "记录与统计") { navigate("statistics") } }

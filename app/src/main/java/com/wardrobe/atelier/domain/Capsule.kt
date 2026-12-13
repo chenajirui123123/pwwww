@@ -11,9 +11,15 @@ data class Capsule(
     val packed: List<Long> = emptyList(),
     val notes: String = "",
     val systemName: Boolean = false,
+    val extraItems: List<Long> = emptyList(),
 ) {
     val items: List<Long>
-        get() = looks.flatten().distinct()
+        get() = (looks.flatten() + extraItems).distinct()
+
+    fun withItems(ids: List<Long>): Capsule {
+        val keptLooks = looks.filter { look -> ids.containsAll(look) }
+        return copy(looks = keptLooks, extraItems = ids.distinct() - keptLooks.flatten().toSet(), packed = packed.filter { it in ids })
+    }
 }
 
 data class CapsuleResult(val looks: List<List<Garment>>, val requested: Int, val limit: Int) {

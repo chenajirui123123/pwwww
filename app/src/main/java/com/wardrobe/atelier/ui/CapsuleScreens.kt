@@ -17,7 +17,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
-import com.wardrobe.atelier.R
 import com.wardrobe.atelier.domain.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -28,56 +27,6 @@ private fun decodeLooks(text: String): List<List<Long>> =
         .split(';')
         .filter { it.isNotBlank() }
         .map { look -> look.split(',').mapNotNull { it.toLongOrNull() } }
-
-@Composable
-fun CapsulesScreen(data: Wardrobe, onBack: () -> Unit, navigate: (String) -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        DetailTop("轻装出门", onBack)
-        LazyColumn(
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item {
-                EditorialBanner(
-                    "几件衣物\n多种可能",
-                    "出门前，再整理这一小份。",
-                    R.drawable.capsule_stage,
-                )
-            }
-            item {
-                ActionButton(
-                    "组合一份行李胶囊",
-                    { navigate("capsulebuilder") },
-                    Modifier.fillMaxWidth(),
-                    icon = "plus",
-                )
-            }
-            if (data.capsules.isEmpty()) item { EmptyPanel("下一趟，轻一点", "先选想要的套数和携带件数，看看衣橱能给出哪些组合。") }
-            items(data.capsules, key = { it.id }) { c ->
-                Column(
-                    Modifier.fillMaxWidth().clip(Panel).background(Color.White).clickable {
-                        navigate("capsule/${c.id}")
-                    }
-                ) {
-                    OutfitBoard(
-                        data.pieces(c.looks.first()),
-                        Modifier.fillMaxWidth().height(160.dp),
-                    )
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(c.displayName, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                            Text(localized("${c.items.size} 件 · ${c.looks.size} 套 · 已装 ${c.packed.size}/${c.items.size}"),
-                                fontSize = 12.sp,
-                                color = DeepTeal,
-                            )
-                        }
-                        Glyph("arrow")
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun CapsuleBuilder(state: AppState, vm: WardrobeViewModel, onBack: () -> Unit) {
@@ -258,6 +207,7 @@ fun CapsuleDetail(
     vm: WardrobeViewModel,
     onBack: () -> Unit,
     navigate: (String) -> Unit,
+    date: String,
 ) {
     var page by rememberSaveable { mutableStateOf("拿衣清单") }
     var deleting by remember { mutableStateOf(false) }
@@ -277,6 +227,12 @@ fun CapsuleDetail(
                         c.packed.size to "已经\n装好",
                     )
                 )
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { navigate("trip/0/$date/${c.id}") }) { Text(localized("设置旅行日期")) }
+                    TextButton(onClick = { navigate("luggage/${c.id}") }) { Text(localized("编辑行李")) }
+                }
             }
             item { ChipRow(listOf("拿衣清单", "穿搭组合"), page) { page = it } }
             if (page == "拿衣清单") {
@@ -330,11 +286,10 @@ fun CapsuleDetail(
                     }
                 }
             } else {
+                item { ActionButton("从行李搭一套", { navigate("capsuleplan/${c.id}/$date") }, Modifier.fillMaxWidth(), icon = "plus") }
                 c.looks.forEachIndexed { index, ids ->
                     item {
-                        SectionTitle(
-                            "组合 ${index + 1}",
-                        )
+                        SectionTitle("组合 ${index + 1}", action = "安排到日历") { navigate("capsuleplan/${c.id}/$date/$index") }
                         OutfitBoard(
                             state.data.pieces(ids),
                             Modifier.fillMaxWidth().height(240.dp).clip(Panel),
@@ -364,7 +319,7 @@ fun CapsuleDetail(
         }
     }
     if (deleting)
-        ConfirmDialog("删除这份行李胶囊？", "只删除这份组合与行李勾选，衣物仍留在衣橱里。", { deleting = false }) {
+        ConfirmDialog("删除这份行李胶囊？", "关联的旅行标记也会移除，已存计划和穿着记录会保留。", { deleting = false }) {
             vm.deleteCapsule(c.id, success = "已删除行李胶囊", after = onBack)
         }
     if (editing)

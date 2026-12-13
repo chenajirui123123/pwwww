@@ -8,6 +8,8 @@ interface WardrobeRepository : AccountRepository, AutoCloseable {
     fun discardDraftImages(paths: List<String>): Unit
     fun moveGarments(ids: List<Long>, location: String): Unit
     fun snapshot(): Wardrobe
+    fun saveTrip(trip: Trip, newCapsule: Capsule? = null): Long
+    fun deleteTrip(id: Long)
     fun saveCapsule(c: Capsule): Long
     fun setCapsulePacked(id: Long, garmentId: Long, checked: Boolean): Unit
     fun resetCapsulePacked(id: Long): Unit

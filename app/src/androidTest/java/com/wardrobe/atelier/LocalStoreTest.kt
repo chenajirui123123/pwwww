@@ -320,14 +320,17 @@ class LocalStoreTest {
     fun capsuleBackupRemapsEveryGarmentAndPackedReference() {
         val a = garment()
         val b = store.saveGarment(Garment(name = "连衣裙", category = "连衣裙"))
-        store.saveCapsule(
+        val scarf = store.saveGarment(Garment(name = "围巾"))
+        val capsuleId = store.saveCapsule(
             Capsule(
                 name = "轻装",
                 looks = listOf(listOf(a), listOf(b)),
                 packed = listOf(a),
                 notes = "带雨伞",
+                extraItems = listOf(scarf),
             )
         )
+        store.saveTrip(Trip(capsuleId = capsuleId, name = "厦门", start = "2027-01-30", end = "2027-02-02"))
         val file = File(context.cacheDir, "capsule-${UUID.randomUUID()}.yixubackup")
         try {
             store.exportBackup(Uri.fromFile(file), "backup-password")
@@ -336,6 +339,12 @@ class LocalStoreTest {
             store.importBackup(Uri.fromFile(file), "backup-password")
             val data = store.snapshot()
             val capsule = data.capsules.single()
+            val trip = data.trips.single()
+            assertEquals(capsule.id, trip.capsuleId)
+            assertEquals("厦门", trip.name)
+            assertEquals("围巾", data.pieces(capsule.extraItems).single().name)
+            assertTrue(trip.includes("2027-01-30") && trip.includes("2027-02-02"))
+            assertFalse(trip.includes("2027-02-03"))
             assertEquals("带雨伞", capsule.notes)
             assertEquals(data.garments.map { it.id }.toSet(), capsule.items.toSet())
             assertTrue(capsule.items.none { it in setOf(a, b) })
@@ -368,6 +377,7 @@ class LocalStoreTest {
     @Test
     fun schemaTwoUpgradeKeepsExistingGarments() {
         val id = garment()
+        store.writableDatabase.execSQL("DROP TABLE trips")
         store.writableDatabase.execSQL("DROP TABLE capsules")
         val db = store.writableDatabase
         // Recreate the historical tables before opening them with the current helper.
@@ -391,6 +401,65 @@ class LocalStoreTest {
         assertTrue(store.snapshot().capsules.isEmpty())
         store.saveCapsule(Capsule(name = "升级后", looks = listOf(listOf(id))))
         assertEquals(1, store.snapshot().capsules.size)
+    }
+
+    @Test
+    fun versionFourCapsulesAndOlderBackupsKeepTheirPackingLists() {
+        val shirt = garment()
+        val id = store.saveCapsule(Capsule(name = "之前的行李", looks = listOf(listOf(shirt)), packed = listOf(shirt)))
+        val db = store.writableDatabase
+        db.execSQL("DROP TABLE trips")
+        db.execSQL("ALTER TABLE capsules RENAME TO new_capsules")
+        db.execSQL("CREATE TABLE capsules(id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL, name TEXT NOT NULL, season TEXT NOT NULL, looks TEXT NOT NULL, packed TEXT NOT NULL, notes TEXT NOT NULL, systemName INTEGER NOT NULL DEFAULT 0)")
+        val cols = "id,owner,name,season,looks,packed,notes,systemName"
+        db.execSQL("INSERT INTO capsules($cols) SELECT $cols FROM new_capsules")
+        db.execSQL("DROP TABLE new_capsules")
+        db.execSQL("CREATE INDEX idx_capsules_owner ON capsules(owner)")
+        db.version = 4
+        store.close()
+        store = LocalStore(context, name)
+        assertEquals(id, store.snapshot().capsules.single().id)
+        val file = File.createTempFile("legacy-trip", ".yixu", context.cacheDir)
+        try {
+            val uri = Uri.fromFile(file)
+            store.exportBackup(uri, "backup-password")
+            val payload = org.json.JSONObject(String(com.wardrobe.atelier.data.BackupCipher.decrypt(file.readBytes(), "backup-password")))
+            payload.put("schema", 3).remove("trips")
+            payload.getJSONArray("capsules").getJSONObject(0).remove("extraItems")
+            file.writeBytes(com.wardrobe.atelier.data.BackupCipher.encrypt(payload.toString().toByteArray(), "backup-password"))
+            store.importBackup(uri, "backup-password")
+            val data = store.snapshot()
+            assertTrue(data.trips.isEmpty())
+            assertEquals(listOf(data.garments.single().id), data.capsules.single().packed)
+            assertEquals(data.capsules.single().packed, data.capsules.single().items)
+        } finally { file.delete() }
+    }
+
+    @Test
+    fun tripChangesKeepHistoryAndPackingScopedToTheOwner() {
+        val shirt = garment()
+        val luggage = Capsule(name = "行李", extraItems = listOf(shirt))
+        val invalid = Trip(capsuleId = 0, start = "2027-02-02", end = "2027-02-01")
+        assertThrows(IllegalArgumentException::class.java) { store.saveTrip(invalid, luggage) }
+        assertTrue(store.snapshot().capsules.isEmpty())
+        val tripId = store.saveTrip(invalid.copy(end = "2027-02-10"), luggage)
+        val trip = store.snapshot().trips.single()
+        store.savePlan(Plan(date = trip.start, title = "出发", items = listOf(shirt)))
+        store.saveWear(Wear(items = listOf(shirt)))
+        store.logout()
+        store.register("bobby", "password456", "Bob")
+        assertTrue(store.snapshot().trips.isEmpty())
+        assertThrows(IllegalArgumentException::class.java) { store.deleteTrip(tripId) }
+        assertThrows(IllegalArgumentException::class.java) { store.saveTrip(trip.copy(id = 0)) }
+        store.login("alice", "password123")
+        store.deleteTrip(tripId)
+        assertEquals(1, store.snapshot().capsules.size)
+        store.saveTrip(trip.copy(id = 0))
+        store.deleteCapsule(trip.capsuleId)
+        val after = store.snapshot()
+        assertTrue(after.trips.isEmpty())
+        assertEquals(listOf(shirt), after.plans.single().items)
+        assertEquals(listOf(shirt), after.wears.single().items)
     }
 
     @Test

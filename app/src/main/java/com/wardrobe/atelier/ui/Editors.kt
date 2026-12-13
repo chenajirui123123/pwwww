@@ -107,12 +107,24 @@ fun DetailRouter(
         "saved" -> SavedLooks(data, onBack, navigate)
         "compare" -> PurchaseCompare(data, onBack, navigate)
         "batch" -> BatchPhotoEntry(state, vm, onBack)
-        "capsules" -> CapsulesScreen(data, onBack, navigate)
+        "trips", "capsules" -> CalendarTrips(data, date, onBack, navigate)
+        "trip" -> {
+            val trip = if (id == 0L) Trip(capsuleId = parts.getOrNull(3)?.toLongOrNull() ?: 0L, start = date, end = date)
+                else data.trips.find { it.id == id }
+            if (trip == null) Missing(onBack) else TripEditor(trip, state, vm, onBack, navigate)
+        }
+        "luggage" -> data.capsules.find { it.id == id }?.let { EditLuggage(it, state, vm, onBack) } ?: Missing(onBack)
+        "capsuleplan" -> data.capsules.find { it.id == id }?.let { c ->
+            val index = parts.getOrNull(3)?.toIntOrNull()
+            val look = index?.let { c.looks.getOrNull(it) }
+            PlanEditor(Plan(date = date, title = if (look == null) "" else "组合 ${index + 1}",
+                systemTitle = look != null, items = look.orEmpty()), state, vm, onBack, preferredCapsule = c.id, onScheduled = { navigate("day/$it") })
+        } ?: Missing(onBack)
         "capsulebuilder" -> CapsuleBuilder(state, vm, onBack)
         "capsule" ->
             data.capsules
                 .find { it.id == id }
-                ?.let { CapsuleDetail(it, state, vm, onBack, navigate) } ?: Missing(onBack)
+                ?.let { CapsuleDetail(it, state, vm, onBack, navigate, date) } ?: Missing(onBack)
         "pickup" ->
             PickupChecklist(
                 data,
@@ -163,7 +175,7 @@ fun DetailTop(title: String, onBack: () -> Unit, translateTitle: Boolean = true)
 }
 
 @Composable
-private fun EditorFrame(
+internal fun EditorFrame(
     title: String,
     dirty: Boolean,
     busy: Boolean,
@@ -211,7 +223,7 @@ private fun EditorFrame(
 }
 
 @Composable
-private fun Field(
+internal fun Field(
     label: String,
     value: String,
     onChange: (String) -> Unit,
@@ -380,17 +392,20 @@ private fun GarmentEditor(
 }
 
 @Composable
-private fun GarmentPicker(
+internal fun GarmentPicker(
     data: Wardrobe,
     selected: List<Long>,
     onSelect: (List<Long>) -> Unit,
     includeArchived: Boolean = false,
+    capsule: Capsule? = null,
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("全部") }
+    val luggageIds = remember(capsule) { capsule?.items?.toSet() }
     val source =
         data.garments.filter {
-            (includeArchived || !it.archived || it.id in selected) &&
+            (luggageIds == null || it.id in luggageIds || it.id in selected) &&
+                (includeArchived || !it.archived || it.id in selected) &&
                 (category == "全部" || it.category == category) &&
                 (search.isBlank() || matchesLocalized(it, search))
         }
@@ -406,6 +421,8 @@ private fun GarmentPicker(
                     Text(localized("清空"), fontSize = 12.sp)
                 }
         }
+        if (luggageIds != null && selected.any { it !in luggageIds })
+            Text(localized("已选的行李外单品会保留。"), color = Muted, fontSize = 12.sp)
         Field("搜索衣物", search, { search = it })
         ChipRow(listOf("全部") + Categories, category) { category = it }
         if (source.isEmpty()) {
@@ -498,7 +515,7 @@ private fun OutfitEditor(
 }
 
 @Composable
-private fun PlanEditor(original: Plan, state: AppState, vm: WardrobeViewModel, onBack: () -> Unit) {
+private fun PlanEditor(original: Plan, state: AppState, vm: WardrobeViewModel, onBack: () -> Unit, preferredCapsule: Long = 0L, onScheduled: ((String) -> Unit)? = null) {
     var date by rememberSaveable(original.id) { mutableStateOf(original.date) }
     var notes by rememberSaveable(original.id) { mutableStateOf(original.notes) }
     val outfits = state.data.outfits
@@ -531,7 +548,9 @@ private fun PlanEditor(original: Plan, state: AppState, vm: WardrobeViewModel, o
         current != original || addFavorite || (!manual && (customItems != null || customName != null)),
         state.busy,
         onBack,
-        { vm.savePlan(current, addFavorite, success = if (addFavorite) "计划已保存，搭配已收藏" else "计划已保存", after = onBack) },
+        { vm.savePlan(current, addFavorite, success = if (addFavorite) "计划已保存，搭配已收藏" else "计划已保存") {
+            if (onScheduled == null) onBack() else onScheduled(date)
+        } },
         canSave = current.items.isNotEmpty() && (manual || outfits.any { it.id == base.outfitId }),
         saveOption = {
             CheckOption(
@@ -542,41 +561,56 @@ private fun PlanEditor(original: Plan, state: AppState, vm: WardrobeViewModel, o
         },
     ) {
         DateField("计划日期", date, { date = it })
-        ChipRow(listOf("自选衣物", "已有搭配"), if (manual) "自选衣物" else "已有搭配") {
-            manual = it == "自选衣物"
-        }
-        if (manual) {
-            Field("搭配名称（选填）", customName ?: base.displayTitle, { customName = it.take(40) })
-            GarmentPicker(state.data, items, { customItems = it.joinToString(",") })
-        } else if (outfits.isEmpty()) {
-            Text(localized("还没有保存的搭配，可切换到自选衣物。"), color = Muted)
-        } else outfits.forEach { o ->
-            Row(
-                Modifier.fillMaxWidth()
-                    .clip(SmallPanel)
-                    .border(
-                        if (base.outfitId == o.id) 2.dp else 1.dp,
-                        if (base.outfitId == o.id) Teal else Line,
-                        SmallPanel,
-                    )
-                    .background(Color.White)
-                    .clickable {
-                        if (base.outfitId != o.id) {
-                            customItems = null
-                            customName = null
+        TravelChoices(state.data, date, preferredCapsule) { capsule ->
+            val luggageIds = remember(capsule) { capsule?.items?.toSet() }
+            val available = outfits.filter { o -> luggageIds == null || luggageIds.containsAll(o.items) || o.id == base.outfitId }
+            ChipRow(listOf("自选衣物", "已有搭配"), if (manual) "自选衣物" else "已有搭配") {
+                manual = it == "自选衣物"
+            }
+            if (!manual && capsule != null && base.items.any { it !in capsule.items })
+                Text(localized("已选的行李外单品会保留。"), color = Muted, fontSize = 12.sp)
+            if (manual) {
+                if (capsule != null && capsule.looks.isNotEmpty()) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        capsule.looks.forEachIndexed { index, look ->
+                            Tag("组合 ${index + 1}", items == look, { customItems = look.joinToString(",") })
                         }
-                        pickedId = o.id
                     }
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PlanOutfitThumbnail(state.data.pieces(o.items))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(o.displayName, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text(localized("${o.items.size} 件 · ${o.occasion}"), color = Muted, fontSize = 12.sp)
                 }
-                if (base.outfitId == o.id) Glyph("check", color = Teal)
+                Field("搭配名称（选填）", customName ?: base.displayTitle, { customName = it.take(40) })
+                GarmentPicker(state.data, items, { customItems = it.joinToString(",") }, capsule = capsule)
+            } else if (outfits.isEmpty()) {
+                Text(localized("还没有保存的搭配，可切换到自选衣物。"), color = Muted)
+            } else if (available.isEmpty()) {
+                Text(localized("当前行李没有匹配的收藏搭配。"), color = Muted)
+            } else available.forEach { o ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(SmallPanel)
+                        .border(
+                            if (base.outfitId == o.id) 2.dp else 1.dp,
+                            if (base.outfitId == o.id) Teal else Line,
+                            SmallPanel,
+                        )
+                        .background(Color.White)
+                        .clickable {
+                            if (base.outfitId != o.id) {
+                                customItems = null
+                                customName = null
+                            }
+                            pickedId = o.id
+                        }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PlanOutfitThumbnail(state.data.pieces(o.items))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(o.displayName, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(localized("${o.items.size} 件 · ${o.occasion}"), color = Muted, fontSize = 12.sp)
+                    }
+                    if (base.outfitId == o.id) Glyph("check", color = Teal)
+                }
             }
         }
         Field("计划备注", notes, { notes = it.take(500) }, single = false)
@@ -632,12 +666,10 @@ private fun WearEditor(original: Wear, state: AppState, vm: WardrobeViewModel, o
     ) {
         DateField("实际穿着日期", date, { date = it }, true)
         Text(localized("日期可为今天或过去；记录穿着不会自动改变衣物的洗护状态。"), color = Muted, fontSize = 12.sp)
-        GarmentPicker(
-            state.data,
-            current.items,
-            { selection = it.joinToString(",") },
-            includeArchived = original.id != 0L || original.planId != null,
-        )
+        TravelChoices(state.data, date) { capsule ->
+            GarmentPicker(state.data, current.items, { selection = it.joinToString(",") },
+                includeArchived = original.id != 0L || original.planId != null, capsule = capsule)
+        }
         Field("穿着备注", if (notes == original.notes) original.displayNotes else notes, { notes = it.take(500) }, single = false)
         if (original.id != 0L)
             TextButton(onClick = { ask = true }, enabled = !state.busy) {

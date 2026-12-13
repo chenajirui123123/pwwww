@@ -105,10 +105,13 @@ class LanguageTest {
         ui.onNodeWithText("My space", substring = false).performClick()
         ui.onNodeWithText("English").assertExists()
         shot("04-english-profile")
-        ui.onNodeWithText("Travel light", substring = false).performScrollTo().performClick()
+        ui.onNodeWithText("Travel light").assertDoesNotExist()
+        ui.onNodeWithText("Outfit calendar").performClick()
+        ui.onNodeWithText("Trips").performScrollTo().performClick()
         ui.waitForIdle()
         shot("05-english-travel")
         ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.onNodeWithText("My space").performClick()
         ui.onNodeWithText("Simplified Chinese").performScrollTo().performClick()
         val after = com.wardrobe.atelier.data.LocalStore(ui.activity).use { it.snapshot() }
         assertEquals(before, after)
