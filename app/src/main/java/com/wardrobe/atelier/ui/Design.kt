@@ -144,6 +144,7 @@ fun ActionButton(
     secondary: Boolean = false,
     enabled: Boolean = true,
     icon: String? = null,
+    containerColor: Color = if (secondary) Ink else Pink,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -161,13 +162,13 @@ fun ActionButton(
         shape = SmallPanel,
         colors =
             ButtonDefaults.buttonColors(
-                containerColor = if (secondary) Ink else Pink,
+                containerColor = containerColor,
                 disabledContainerColor = Line,
                 disabledContentColor = Muted,
                 contentColor = Color.White,
             ),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-        border = BorderStroke(1.dp, if (secondary) Ink else Pink.copy(alpha = .5f)),
+        border = BorderStroke(1.dp, if (secondary) containerColor else containerColor.copy(alpha = .5f)),
     ) {
         if (icon != null) {
             Glyph(icon, Modifier.size(18.dp), Color.White)

@@ -2,6 +2,12 @@
 
 本文件记录 `architecture/layered-mvvm` 分支的 Android 预览版。已安装同签名衣序轻量版的用户可以直接覆盖安装。升级前请先保存正在编辑的内容。[安装包校验值](apk/SHA256SUMS.txt)
 
+## 2.0.0-alpha13 · 2026-12-13
+
+穿搭日历顶部并排显示「安排计划」和「旅行日程」。右侧蓝色按钮带有行李箱图标，点击后进入所选日期的旅行日程。月历下方的蓝线图例用于辨认旅行日期。
+
+[查看日历](docs/screenshots-light/final/trip-calendar.png) · [下载 alpha13 APK](apk/Yixu-Light-2.0.0-alpha13-debug.apk?raw=true)
+
 ## 2.0.0-alpha12 · 2026-12-13
 
 - 「我的」直接显示账号资料。修改昵称、穿着历史、洗护历史、收纳位置、备份、改密和退出账号都可在本页操作。

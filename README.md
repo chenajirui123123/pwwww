@@ -2,9 +2,9 @@
 
 衣序是一款使用 **Kotlin + Jetpack Compose** 开发的本机离线 Android 衣橱应用。围绕快速录入、按位置找衣、可控随机搭配和旅行装箱设计，不要求每天登记穿着或洗衣服。
 
-架构分支版本 `2.0.0-alpha12` · 本机离线 · 支持男装、女装与中性款式
+架构分支版本 `2.0.0-alpha13` · 本机离线 · 支持男装、女装与中性款式
 
-[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha12-debug.apk?raw=true) · [更新说明](CHANGELOG.md) · [操作录像](docs/screenshots-light/final/motion-light.mp4)
+[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha13-debug.apk?raw=true) · [更新说明](CHANGELOG.md) · [操作录像](docs/screenshots-light/final/motion-light.mp4)
 
 ## 安排一套穿搭
 
@@ -19,7 +19,7 @@
 
 ## 在日历里安排旅行
 
-在 **穿搭日历 → 旅行日程 → 添加旅行** 选择出发和返程日期。可以自己勾选要带的单品，也可以点选已有的旅行胶囊。保存后，月历会用蓝线标出整段行程，包含出发和返程当天。
+在 **穿搭日历** 顶部点「安排计划」右侧的蓝色 **旅行日程** 按钮，再点 **添加旅行** 选择出发和返程日期。可以自己勾选要带的单品，也可以点选已有的旅行胶囊。保存后，月历会用蓝线标出整段行程，包含出发和返程当天。
 
 比如 1–10 日去杭州，点 5 日的 **安排计划**，就能从这趟行李里搭配。需要补选一件外套时，切到 **整个衣橱** 即可；切回行李范围后，当天已选的衣物会保留。要让外套也成为这趟的常备单品，可以打开胶囊里的 **编辑行李**。
 
@@ -124,7 +124,7 @@ Choose **Simplified Chinese** or **English** on the welcome screen or in **My sp
 
 ## 安装体验
 
-1. 在 Android 手机上下载 [Yixu-Light-2.0.0-alpha12-debug.apk](apk/Yixu-Light-2.0.0-alpha12-debug.apk?raw=true)。
+1. 在 Android 手机上下载 [Yixu-Light-2.0.0-alpha13-debug.apk](apk/Yixu-Light-2.0.0-alpha13-debug.apk?raw=true)。
 2. 根据系统提示允许本次安装，安装后打开“衣序轻量版”。
 3. 选择“直接开始我的衣橱”即可使用；也可选择“先逛逛示例衣橱”体验独立的演示空间。
 4. 如需密码保护，可在本机建立独立账号。无需部署服务器或注册在线账号。
@@ -210,7 +210,7 @@ docs/                     # 设计说明、截图、录像与验证记录
 
 ## 验证情况
 
-本次 `2.0.0-alpha12` 在 Android 16（API 36）模拟器上完成验证。
+本次 `2.0.0-alpha13` 在 Android 16（API 36）模拟器上完成验证。
 
 | 检查 | 结果 |
 | --- | --- |

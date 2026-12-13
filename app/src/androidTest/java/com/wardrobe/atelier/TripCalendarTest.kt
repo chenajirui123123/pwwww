@@ -3,6 +3,7 @@ package com.wardrobe.atelier
 import android.graphics.Bitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wardrobe.atelier.data.LocalLanguageSettings
@@ -94,6 +95,12 @@ class TripCalendarTest {
 
     @Test fun scheduleCustomLuggageFromCalendarAndReuseAnExistingLook() {
         calendar()
+        val plan = ui.onNodeWithText("安排计划").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val trips = ui.onNodeWithText("旅行日程").assertIsDisplayed().assertHasClickAction().getUnclippedBoundsInRoot()
+        assertTrue(trips.left > plan.right)
+        assertEquals(plan.top, trips.top)
+        assertEquals(plan.bottom, trips.bottom)
+        assertTrue(trips.bottom - trips.top >= 52.dp)
         click("旅行日程")
         click("添加旅行")
         click("通勤外套")

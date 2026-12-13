@@ -596,7 +596,20 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { PageHeading("穿搭日历", "安排计划") { navigate("plan/0/$date") } }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                PageHeading("穿搭日历")
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val button = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp)
+                    ActionButton("安排计划", { navigate("plan/0/$date") }, button, icon = "plus")
+                    ActionButton("旅行日程", { navigate("trips/0/$date") }, button,
+                        icon = "suitcase", containerColor = TravelBlue)
+                }
+            }
+        }
         item {
             Column(
                 Modifier.background(Color.White, Panel).border(1.dp, Line, Panel).padding(14.dp)
@@ -700,11 +713,10 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
                         Spacer(Modifier.width(5.dp))
                         Text(localized("实际穿着"), fontSize = 11.sp, color = Muted)
                     }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { navigate("trips/0/$date") }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(12.dp).height(3.dp).background(TravelBlue))
-                        Spacer(Modifier.width(6.dp))
-                        Text(localized("旅行日程"), color = TravelBlue)
+                        Spacer(Modifier.width(5.dp))
+                        Text(localized("旅行中"), fontSize = 11.sp, color = Muted)
                     }
                 }
             }
