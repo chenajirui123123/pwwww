@@ -483,9 +483,9 @@ fun Hero(modifier: Modifier = Modifier, large: Boolean = false) {
 }
 
 @Composable
-fun GarmentArt(g: Garment, modifier: Modifier = Modifier) {
+fun GarmentArt(g: Garment, modifier: Modifier = Modifier, maxImagePixels: Int = 600) {
     val image by
-        produceState<ImageBitmap?>(null, g.image) {
+        produceState<ImageBitmap?>(null, g.image, maxImagePixels) {
             value =
                 if (g.image.isBlank()) null
                 else
@@ -494,7 +494,7 @@ fun GarmentArt(g: Garment, modifier: Modifier = Modifier) {
                                 val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                                 BitmapFactory.decodeFile(g.image, o)
                                 var s = 1
-                                while (maxOf(o.outWidth, o.outHeight) / s > 600) s *= 2
+                                while (maxOf(o.outWidth, o.outHeight) / s > maxImagePixels) s *= 2
                                 BitmapFactory.decodeFile(
                                         g.image,
                                         BitmapFactory.Options().apply { inSampleSize = s },

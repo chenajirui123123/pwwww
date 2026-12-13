@@ -748,7 +748,7 @@ private fun GarmentDetail(
             val records = data.wears.filter { g.id in it.items }
             if (records.isEmpty()) item { Text(localized("尚未记录实际穿着。"), color = Muted, fontSize = 13.sp) }
             items(records.take(10), key = { it.id }) { w ->
-                WearRow(w, data) { navigate("wear/${w.id}") }
+                WearRow(w, data, { navigate("detail/${it.id}") }) { navigate("wear/${w.id}") }
             }
             item {
                 SectionTitle("洗护变化", action = "全部历史") { navigate("carehistory/${g.id}") }

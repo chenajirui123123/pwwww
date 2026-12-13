@@ -2,9 +2,9 @@
 
 衣序是一款使用 **Kotlin + Jetpack Compose** 开发的本机离线 Android 衣橱应用。围绕快速录入、按位置找衣、可控随机搭配和旅行装箱设计，不要求每天登记穿着或洗衣服。
 
-架构分支版本 `2.0.0-alpha9` · 本机离线 · 支持男装、女装与中性款式
+架构分支版本 `2.0.0-alpha10` · 本机离线 · 支持男装、女装与中性款式
 
-[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha9-debug.apk?raw=true) · [更新说明](CHANGELOG.md) · [操作录像](docs/screenshots-light/final/motion-light.mp4)
+[下载 Android 安装包](apk/Yixu-Light-2.0.0-alpha10-debug.apk?raw=true) · [更新说明](CHANGELOG.md) · [操作录像](docs/screenshots-light/final/motion-light.mp4)
 
 ## 安排一套穿搭
 
@@ -12,6 +12,8 @@
 
 - **自选衣物**　在衣橱里搜索或按类别筛选，点选要穿的单品后保存。名称可以留空，日历里会显示「自选搭配」。
 - **已有搭配**　选中一套收藏即可安排。比如想把「周末漫游」的鞋子换掉，选中它后切到「自选衣物」，取消原来的鞋，再选新鞋。原收藏会保留。
+
+日历里的「计划」和「实际穿着」都会逐件展示衣物缩略图。实际穿着显示当天确认穿过的衣物，即使后来调整计划也能查看当时的搭配。点小图打开衣物档案，点穿着记录的日期可查看整条记录。录入了照片的单品显示原图，其余显示对应款式和颜色的插画。[查看计划与实际穿着对照截图](docs/screenshots-light/final/calendar-plan-actual.png)
 
 想复用这套衣服，可以在新建或编辑计划时勾选 **同时收藏这套搭配**，再点 **保存**。也可以稍后在日历的计划卡片上点 **收藏这套**。同名且单品相同的组合会显示 **已收藏**。在 **我的 → 收藏的搭配** 可找到它。[查看自选衣物页面](docs/screenshots-light/final/custom-plan.png)
 
@@ -106,7 +108,7 @@ Choose **Simplified Chinese** or **English** on the welcome screen or in **My sp
 
 ## 安装体验
 
-1. 在 Android 手机上下载 [Yixu-Light-2.0.0-alpha9-debug.apk](apk/Yixu-Light-2.0.0-alpha9-debug.apk?raw=true)。
+1. 在 Android 手机上下载 [Yixu-Light-2.0.0-alpha10-debug.apk](apk/Yixu-Light-2.0.0-alpha10-debug.apk?raw=true)。
 2. 根据系统提示允许本次安装，安装后打开“衣序轻量版”。
 3. 选择“直接开始我的衣橱”即可使用；也可选择“先逛逛示例衣橱”体验独立的演示空间。
 4. 如需密码保护，可在本机建立独立账号。无需部署服务器或注册在线账号。
@@ -192,12 +194,12 @@ docs/                     # 设计说明、截图、录像与验证记录
 
 ## 验证情况
 
-本次 `2.0.0-alpha9` 在 Android 16（API 36）模拟器上完成验证。
+本次 `2.0.0-alpha10` 在 Android 16（API 36）模拟器上完成验证。
 
 | 检查 | 结果 |
 | --- | --- |
 | JVM 单元测试 | 46 项通过 |
-| Android 数据与界面测试 | 34 项通过，覆盖日历收藏、计划修改、栏目切换、灵感锁定和洗护历史 |
+| Android 数据与界面测试 | 36 项通过，覆盖计划与实际穿着的小图、穿着记录详情、日历收藏和洗护历史 |
 | Android Lint | 0 个错误，20 个警告 |
 
 自选计划测试会回读本机数据库，核对所选单品、原收藏和穿着记录。此前版本的小屏、大字体和图片导入验收另有记录。[底部导航测试](app/src/androidTest/java/com/wardrobe/atelier/MainNavigationTest.kt) · [自选计划测试](app/src/androidTest/java/com/wardrobe/atelier/CustomPlanTest.kt) · [架构验证记录](docs/架构重构验证记录.md) · [早期界面验证记录](docs/轻量版验证记录.md)

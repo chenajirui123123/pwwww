@@ -362,7 +362,7 @@ fun HistoryScreen(data: Wardrobe, onBack: () -> Unit, navigate: (String) -> Unit
                 )
             }
             if (records.isEmpty()) item { EmptyPanel("没有符合条件的记录", "历史会一直保留，可试着调整日期范围。") }
-            items(records, key = { it.id }) { w -> WearRow(w, data) { navigate("wear/${w.id}") } }
+            items(records, key = { it.id }) { w -> WearRow(w, data, { navigate("detail/${it.id}") }) { navigate("wear/${w.id}") } }
         }
     }
 }

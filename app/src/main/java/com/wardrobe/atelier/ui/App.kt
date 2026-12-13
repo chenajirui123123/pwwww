@@ -16,6 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -678,6 +680,7 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
             }
         items(plans, key = { it.id }) { p ->
             val existing = data.wears.find { it.planId == p.id }
+            val garments = data.pieces(p.items)
             Column(
                 Modifier.background(Color.White, Panel).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -697,13 +700,8 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
                     IconTap("close", "删除计划", { deleteId = p.id })
                 }
                 if (p.notes.isNotBlank()) Text(p.notes, color = Muted, fontSize = 12.sp)
-                Text(
-                    data.pieces(p.items).joinToString(" · ") { it.displayName },
-                    fontSize = 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (data.pieces(p.items).any { it.care != Care.READY || it.archived })
+                CalendarGarments(garments) { navigate("detail/${it.id}") }
+                if (garments.any { it.care != Care.READY || it.archived })
                     Text(localized("部分衣物待洗、清洗中或已归档，请确认实际穿着。"), color = Pink, fontSize = 12.sp)
                 ActionButton(
                     if (existing == null) "确认实际穿着" else if (existing.voided) "穿着记录已撤销" else "已记录穿着",
@@ -718,7 +716,9 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
         item { SectionTitle("实际穿着", "${wears.size} RECORDS", "手动记录") { navigate("wear/0/$date") } }
         if (wears.isEmpty())
             item { Text(localized("保存计划不会增加穿着次数，确认已穿后才计入统计。"), fontSize = 12.sp, color = Muted) }
-        items(wears, key = { it.id }) { w -> WearRow(w, data) { navigate("wear/${w.id}/$date") } }
+        items(wears, key = { it.id }) { w ->
+            WearRow(w, data, { navigate("detail/${it.id}") }) { navigate("wear/${w.id}/$date") }
+        }
     }
     if (deleteId != null)
         ConfirmDialog("删除这条计划？", "删除后，已经生成的实际穿着记录仍会保留。", { deleteId = null }) {
@@ -729,39 +729,50 @@ fun CalendarScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewM
 }
 
 @Composable
-fun WearRow(w: Wear, data: Wardrobe, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth()
-            .clip(SmallPanel)
-            .background(Color.White)
-            .clickable(onClick = onClick)
-            .padding(13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val first = data.pieces(w.items).firstOrNull()
-        if (first != null) GarmentArt(first, Modifier.size(54.dp).clip(SmallPanel))
-        else Glyph("outfit", Modifier.size(40.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(localized(w.date), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(
-                data.pieces(w.items).joinToString(" · ") { it.displayName },
-                fontSize = 12.sp,
-                color = Muted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (w.notes.isNotBlank())
-                Text(
-                    w.displayNotes,
-                    fontSize = 11.sp,
-                    color = Muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+internal fun CalendarGarments(garments: List<Garment>, onOpen: (Garment) -> Unit) {
+    if (garments.isEmpty()) return
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 8.dp
+        val tileWidth = ((maxWidth - gap * 3 - 1.dp) / 4).coerceIn(60.dp, 76.dp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+            garments.forEach { garment ->
+                key(garment.id, garment.image) {
+                    Column(
+                        Modifier.width(tileWidth).clip(SmallPanel)
+                            .clickable(role = Role.Button) { onOpen(garment) },
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(SmallPanel)
+                            .border(1.dp, Line, SmallPanel).clearAndSetSemantics {}) {
+                            GarmentArt(garment, Modifier.fillMaxSize(), maxImagePixels = 256)
+                        }
+                        Text(
+                            garment.displayName, fontSize = 12.sp, lineHeight = 15.sp,
+                            color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
-        if (w.voided) Text(localized("已撤销"), color = Pink, fontSize = 11.sp)
-        else Glyph("arrow", Modifier.size(18.dp))
+    }
+}
+
+@Composable
+fun WearRow(w: Wear, data: Wardrobe, onGarment: (Garment) -> Unit, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(SmallPanel).background(Color.White).padding(14.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(localized(w.date), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                if (w.notes.isNotBlank())
+                    Text(w.displayNotes, fontSize = 12.sp, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (w.voided) Text(localized("已撤销"), color = Pink, fontSize = 11.sp)
+            else Glyph("arrow", Modifier.size(18.dp))
+        }
+        CalendarGarments(data.pieces(w.items), onGarment)
     }
 }
 

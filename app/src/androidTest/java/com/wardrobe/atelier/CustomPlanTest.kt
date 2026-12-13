@@ -71,6 +71,13 @@ class CustomPlanTest {
         ui.waitUntil(10000) { snapshot().plans.size == 1 }
         val before = snapshot()
         assertTrue(before.outfits.isEmpty())
+        val thumbnail = hasClickAction() and hasText("我的白衬衫")
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(thumbnail)
+        ui.onNode(thumbnail).performScrollTo().assertIsDisplayed()
+        ui.waitUntil(10000) { ui.onAllNodesWithText("计划已保存").fetchSemanticsNodes().isEmpty() }
+        ui.onNode(thumbnail).performClick()
+        ui.waitUntil(5000) { ui.onAllNodesWithText("衣物档案").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithContentDescription("返回").performClick()
         ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("收藏这套"))
         ui.onNodeWithText("收藏这套").performClick()
         ui.waitUntil(10000) { snapshot().outfits.size == 1 }
