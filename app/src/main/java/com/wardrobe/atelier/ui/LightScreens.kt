@@ -135,12 +135,18 @@ fun FindWardrobeScreen(data: Wardrobe, vm: WardrobeViewModel, navigate: (String)
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(localized("${data.active.size} 件"),
+                    Text(localized("${data.active.size} 件"), color = Muted, fontSize = 13.sp)
+                    FlowRow(
                         Modifier.weight(1f),
-                        color = Muted,
-                        fontSize = 13.sp,
-                    )
-                    TextButton(onClick = { navigate("batch") }) { Text(localized("批量录入"), fontSize = 12.sp) }
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = { navigate("inspire") }) {
+                            Glyph("outfit", Modifier.size(18.dp), DeepTeal)
+                            Spacer(Modifier.width(6.dp))
+                            Text(localized("穿搭灵感"))
+                        }
+                        TextButton(onClick = { navigate("batch") }) { Text(localized("批量录入")) }
+                    }
                 }
             }
             item {
@@ -666,8 +672,6 @@ fun LightProfile(state: AppState, vm: WardrobeViewModel, navigate: (String) -> U
         item { ProfileRow("suitcase", "轻装出门") { navigate("capsules") } }
         item { BackupPanel(vm, state) }
         item { SectionTitle("可选工具") }
-        item { ProfileRow("calendar", "穿搭日历") { navigate("calendar") } }
-        item { ProfileRow("care", "洗护记录") { navigate("care") } }
         item { ProfileRow("stats", "记录与统计") { navigate("statistics") } }
         item { ProfileRow("user", "账号与设置") { navigate("profile") } }
     }

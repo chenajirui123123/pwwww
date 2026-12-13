@@ -27,8 +27,8 @@ fun InspirationScreen(
     state: AppState,
     vm: WardrobeViewModel,
     navigate: (String) -> Unit,
-    seed: Long = 0,
-    onBack: (() -> Unit)? = null,
+    seed: Long,
+    onBack: () -> Unit,
 ) {
     val data = state.data
     val boardHeight = if (LocalConfiguration.current.screenHeightDp < 760) 210.dp else 250.dp
@@ -46,13 +46,12 @@ fun InspirationScreen(
             it.items.toSet() == pieces.map { g -> g.id }.toSet() && pieces.isNotEmpty()
         }
     Column(Modifier.fillMaxSize()) {
-        if (onBack != null) DetailTop("用这件，搭一套", onBack)
+        DetailTop(if (seed > 0) "用这件，搭一套" else "穿搭灵感", onBack)
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (onBack == null) item { ModuleHeading("穿搭灵感") }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { filters = !filters }) {

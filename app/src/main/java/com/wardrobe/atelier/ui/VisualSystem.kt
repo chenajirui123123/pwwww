@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.input.VisualTransformation
@@ -192,17 +193,22 @@ fun ModuleHeading(title: String, action: String? = null, onAction: () -> Unit = 
     }
 }
 
+internal enum class MainTab(val label: String, val icon: String) {
+    Wardrobe("衣橱", "hanger"),
+    Calendar("穿搭日历", "calendar"),
+    Care("洗护记录", "care"),
+    Profile("我的", "user"),
+}
+
 @Composable
-fun AtelierNavigation(selected: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf("衣橱", "灵感", "我的")
-    val icons = listOf("hanger", "outfit", "user")
+internal fun AtelierNavigation(selected: MainTab, onSelect: (MainTab) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Ink).navigationBarsPadding()) {
         HorizontalDivider(color = Teal.copy(alpha = .45f))
         Row(
             Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 10.dp, vertical = 5.dp)
         ) {
-            labels.forEachIndexed { i, label ->
-                val active = selected == i
+            MainTab.entries.forEach { tab ->
+                val active = selected == tab
                 val tint by
                     animateColorAsState(
                         if (active) Teal else Color(0xFFB8C3C1),
@@ -220,14 +226,15 @@ fun AtelierNavigation(selected: Int, onSelect: (Int) -> Unit) {
                         .padding(horizontal = 3.dp)
                         .clip(SmallPanel)
                         .background(fill)
-                        .selectable(active, role = Role.Tab, onClick = { onSelect(i) })
+                        .selectable(active, role = Role.Tab, onClick = { onSelect(tab) })
                         .heightIn(min = 64.dp)
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Glyph(icons[i], Modifier.size(23.dp), tint)
-                    Text(localized(label),
+                    Glyph(tab.icon, Modifier.size(23.dp), tint)
+                    Text(localized(tab.label),
+                        textAlign = TextAlign.Center,
                         fontSize = 11.sp,
                         lineHeight = 15.sp,
                         color = tint,

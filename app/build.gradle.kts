@@ -13,8 +13,8 @@ android {
                 if (providers.gradleProperty("isolatedPreview").isPresent) ".preview" else ""
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "2.0.0-alpha7"
+        versionCode = 10
+        versionName = "2.0.0-alpha8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures {

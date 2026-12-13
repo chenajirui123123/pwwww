@@ -74,10 +74,12 @@ class LanguageTest {
             }
         }
         val before = com.wardrobe.atelier.data.LocalStore(ui.activity).use { it.snapshot() }
-        ui.onNodeWithText("Inspiration", substring = false).performClick()
+        ui.onNodeWithText("Outfit ideas").performScrollTo().performClick()
         ui.waitForIdle()
         ui.waitUntil(10000) { ui.onAllNodesWithText("Tap a piece to lock it").fetchSemanticsNodes().isNotEmpty() }
         shot("03-english-inspiration")
+        ui.onAllNodes(hasContentDescription("Lock ", substring = true) and hasClickAction()).onFirst().performClick()
+        ui.onNodeWithText("1 locked · 0 excluded").assertExists()
         ui.onNodeWithText("Adjust pieces").performScrollTo().performClick()
         ui.onNodeWithText("Hide pieces").assertExists()
         assertEnglishScreen()
@@ -86,6 +88,16 @@ class LanguageTest {
         ui.onNodeWithContentDescription("Back").assertExists()
         assertEnglishScreen()
         ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithText("Tap a piece to lock it").assertExists()
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithText("What are you looking for?").assertExists()
+        ui.onNodeWithText("Outfit ideas").performClick()
+        ui.onNodeWithText("1 locked · 0 excluded").assertExists()
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithText("Outfit calendar").performClick()
+        shot("06-english-calendar")
+        ui.onNodeWithText("Care records").performClick()
+        shot("07-english-care")
         ui.onNodeWithText("My space", substring = false).performClick()
         ui.onNodeWithText("English").assertExists()
         shot("04-english-profile")

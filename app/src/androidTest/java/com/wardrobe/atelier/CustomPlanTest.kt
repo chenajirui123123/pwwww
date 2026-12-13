@@ -35,9 +35,7 @@ class CustomPlanTest {
     }).around(ui)
 
     private fun openCalendar() {
-        ui.waitUntil(10000) { ui.onAllNodesWithText("我的").fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText("我的").performClick()
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("穿搭日历"))
+        ui.waitUntil(10000) { ui.onAllNodesWithText("穿搭日历").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("穿搭日历").performClick()
         ui.onNodeWithText("安排计划").performClick()
     }
@@ -76,7 +74,6 @@ class CustomPlanTest {
         ui.onNodeWithText("保存").performClick()
         ui.waitUntil(10000) { ui.onAllNodesWithText("周末原搭配").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithContentDescription("返回").performClick()
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("穿搭日历"))
         ui.onNodeWithText("穿搭日历").performClick()
         ui.onNodeWithText("安排计划").performClick()
         ui.onNodeWithText("已有搭配").performClick()

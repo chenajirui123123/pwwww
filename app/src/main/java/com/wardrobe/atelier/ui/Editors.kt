@@ -119,6 +119,7 @@ fun DetailRouter(
                 parts.getOrNull(1).orEmpty().split(',').mapNotNull { it.toLongOrNull() },
                 onBack,
             )
+        // Older saved navigation stacks can still point to these former detail pages.
         "calendar" -> OptionalTool("穿搭日历", onBack) { CalendarScreen(data, navigate, vm) }
         "care" -> OptionalTool("洗护记录", onBack) { CareScreen(data, navigate, vm) }
         "statistics" -> OptionalTool("主动记录的统计", onBack) { StatsScreen(data, navigate) }

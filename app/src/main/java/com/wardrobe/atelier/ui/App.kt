@@ -34,28 +34,35 @@ import com.wardrobe.atelier.domain.*
 import java.time.LocalDate
 import java.time.YearMonth
 
+private fun mainTab(destination: String) = MainTab.entries.find { destination == "tab/${it.name}" }
+
 @Composable
 fun WardrobeApp(vm: WardrobeViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val sharedImage by vm.sharedImage.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by key("main-tabs") { rememberSaveable { mutableStateOf(MainTab.Wardrobe) } }
     var route by rememberSaveable { mutableStateOf("") }
     var routeHistory by rememberSaveable { mutableStateOf("") }
     var routeInstance by rememberSaveable { mutableLongStateOf(0L) }
     var nextInstance by rememberSaveable { mutableLongStateOf(0L) }
     val screenStates = rememberSaveableStateHolder()
-    val navigate: (String) -> Unit = { next ->
+    val navigate: (String) -> Unit = open@{ next ->
+        if (next == "inspire" && route == next) return@open
         if (route.isNotEmpty())
             routeHistory =
                 (routeHistory.split('|').filter { it.isNotBlank() } + "$routeInstance@$route")
                     .joinToString("|")
-        nextInstance += 1
-        routeInstance = nextInstance
+        // General outfit ideas keep one session per wardrobe; item-seeded ideas open a fresh one.
+        if (next == "inspire") routeInstance = 0L
+        else {
+            nextInstance += 1
+            routeInstance = nextInstance
+        }
         route = next
     }
     val goBack: () -> Unit = {
         val history = routeHistory.split('|').filter { it.isNotBlank() }
-        screenStates.removeState("${state.account?.id}/$routeInstance@$route")
+        if (route != "inspire") screenStates.removeState("${state.account?.id}/$routeInstance@$route")
         val previous = history.lastOrNull()
         route = previous?.substringAfter('@') ?: ""
         routeInstance = previous?.substringBefore('@')?.toLongOrNull() ?: 0L
@@ -74,7 +81,7 @@ fun WardrobeApp(vm: WardrobeViewModel) {
         if (state.loaded && knownOwner != state.account?.id) {
             route = ""
             routeHistory = ""
-            tab = 0
+            tab = MainTab.Wardrobe
             knownOwner = state.account?.id
         }
     }
@@ -100,10 +107,12 @@ fun WardrobeApp(vm: WardrobeViewModel) {
                 }
             else if (state.account == null) LightWelcome(vm.accountActions, state.busy, sharedImage != null)
             else {
-                BackHandler(route.isNotEmpty()) { goBack() }
+                BackHandler(route.isNotEmpty() || tab != MainTab.Wardrobe) {
+                    if (route.isNotEmpty()) goBack() else tab = MainTab.Wardrobe
+                }
                 Scaffold(
                     containerColor = Paper,
-                    topBar = { if (route.isEmpty()) BrandBar { tab = 2 } },
+                    topBar = { if (route.isEmpty()) BrandBar { tab = MainTab.Profile } },
                     bottomBar = {
                         if (route.isEmpty())
                             AtelierNavigation(tab) { next ->
@@ -117,7 +126,7 @@ fun WardrobeApp(vm: WardrobeViewModel) {
                         SnackbarHost(
                             snack,
                             Modifier.padding(
-                                bottom = if (route.isEmpty() && tab != 1) 0.dp else 80.dp
+                                bottom = if (route.isEmpty()) 0.dp else 80.dp
                             ),
                         ) { message ->
                             Snackbar(
@@ -133,10 +142,10 @@ fun WardrobeApp(vm: WardrobeViewModel) {
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         AnimatedContent(
                             targetState =
-                                if (route.isEmpty()) "tab/$tab" else "$routeInstance@$route",
+                                if (route.isEmpty()) "tab/${tab.name}" else "$routeInstance@$route",
                             transitionSpec = {
-                                val fromTab = initialState.substringAfter("tab/", "").toIntOrNull()
-                                val toTab = targetState.substringAfter("tab/", "").toIntOrNull()
+                                val fromTab = mainTab(initialState)
+                                val toTab = mainTab(targetState)
                                 val direction =
                                     if (fromTab != null && toTab != null) {
                                         if (toTab > fromTab) 1 else -1
@@ -168,20 +177,19 @@ fun WardrobeApp(vm: WardrobeViewModel) {
                             screenStates.SaveableStateProvider(
                                 "${state.account?.id}/$destination"
                             ) {
-                                if (destination.startsWith("tab/"))
-                                    when (destination.substringAfter('/').toInt()) {
-                                        0 -> FindWardrobeScreen(state.data, vm, navigate)
-                                        1 -> InspirationScreen(state, vm, navigate)
-                                        else -> LightProfile(state, vm, navigate)
-                                    }
-                                else
-                                    DetailRouter(
+                                when (mainTab(destination)) {
+                                    MainTab.Wardrobe -> FindWardrobeScreen(state.data, vm, navigate)
+                                    MainTab.Calendar -> CalendarScreen(state.data, navigate, vm)
+                                    MainTab.Care -> CareScreen(state.data, navigate, vm)
+                                    MainTab.Profile -> LightProfile(state, vm, navigate)
+                                    null -> DetailRouter(
                                         destination.substringAfter('@'),
                                         state,
                                         vm,
                                         goBack,
                                         navigate,
                                     )
+                                }
                             }
                         }
 
@@ -763,7 +771,7 @@ fun CareScreen(data: Wardrobe, navigate: (String) -> Unit, vm: WardrobeViewModel
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { PageHeading("洗护工作台") }
+        item { PageHeading("洗护记录") }
         item {
             EditorialBanner(
                 "照顾衣物\n照顾日常",

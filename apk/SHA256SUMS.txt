@@ -7,3 +7,4 @@ ff76fc5456f2f4b4d7c34209406cc96644b69bca9f43b8bb8cd6af9024bc548c  Yixu-Light-2.0
 b8e713fff497f6989e98a03c5f8814f5906722e05aab3bf123572077f28da3fd  Yixu-Light-2.0.0-alpha5-debug.apk
 aa20b5a8daee785b010109d817c6aa52e474266906b4e8bf13361566c8fffd1d  Yixu-Light-2.0.0-alpha6-debug.apk
 aa5db7800a8746879e4fba87b79a29caea0db11b2ce5e56ec7e2080df751222d  Yixu-Light-2.0.0-alpha7-debug.apk
+20bc429cf71279eade15708d463373050e69145b08503b07127f402f0cdb0fd0  Yixu-Light-2.0.0-alpha8-debug.apk
